@@ -1,0 +1,483 @@
+ 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#100609">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>LEGACY 623</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#080808;
+ color:#fff;
+ font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+ padding:18px 16px 120px;
+}
+main{max-width:600px;margin:auto}
+header{text-align:center;padding:20px 0}
+.logo{width:150px;max-width:100%;border-radius:24px}
+.emblem{font-size:64px;color:#ddd;text-shadow:0 0 20px #b51030}
+h1{font-size:34px;letter-spacing:3px;margin:8px 0;color:#eee}
+h2{color:#ff536c}
+.subtitle{color:#bbb;font-size:13px}
+.version{color:#999;font-size:12px}
+.card{
+ background:linear-gradient(135deg,#1c1115,#101010);
+ border:1px solid #742033;
+ border-radius:16px;
+ padding:18px;
+ margin:12px 0;
+}
+button,a.button{
+ display:block;
+ width:100%;
+ background:linear-gradient(135deg,#b51030,#72091c);
+ border:1px solid #ed3454;
+ border-radius:12px;
+ color:white;
+ padding:15px;
+ margin:10px 0;
+ font-size:16px;
+ font-weight:bold;
+ text-align:center;
+ text-decoration:none;
+ cursor:pointer;
+}
+.menu{
+ text-align:left;
+ background:#171114;
+ padding:19px;
+}
+.menu small{
+ display:block;
+ color:#bbb;
+ font-weight:normal;
+ margin-top:6px;
+}
+input,textarea,select{
+ width:100%;
+ background:#111;
+ border:1px solid #555;
+ border-radius:10px;
+ color:white;
+ padding:12px;
+ font-size:16px;
+ margin:8px 0 16px;
+}
+label{display:block;color:#ddd}
+.hidden{display:none}
+.secondary{background:#222;border-color:#555}
+footer{
+ text-align:center;
+ color:#999;
+ font-size:12px;
+ margin-top:28px;
+ line-height:1.8;
+}
+.dock{
+ position:fixed;
+ bottom:0;
+ left:0;
+ right:0;
+ background:#100609;
+ border-top:1px solid #b51030;
+ padding:8px 16px calc(8px + env(safe-area-inset-bottom));
+ display:flex;
+ gap:10px;
+ z-index:100;
+}
+.dock button,.dock a{margin:0;flex:1}
+.exercise{
+ padding:14px 0;
+ border-bottom:1px solid #444;
+}
+.exercise input[type=checkbox]{
+ width:22px;
+ height:22px;
+ margin:0 10px 0 0;
+ accent-color:#b51030;
+}
+.exercise label{display:flex;align-items:center}
+.notice{color:#bbb;font-size:13px;line-height:1.6}
+.success{color:#78e29c}
+.record{border-bottom:1px solid #444;padding:12px 0;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+<header>
+<img class="logo" src="logo.png" alt="LEGACY 623"
+ onerror="this.hidden=true;document.getElementById('fallback').hidden=false">
+<div id="fallback" class="emblem" hidden>♛ L</div>
+<h1>LEGACY 623</h1>
+<div class="subtitle">Your Body. Your Journey. Your Legacy.</div>
+</header>
+
+<section id="home">
+<div class="card">
+<h2>Welcome, Champion.</h2>
+<p>Every rep. Every step. Every day.</p>
+<p>Build your legacy.</p>
+</div>
+
+<button class="menu" onclick="show('checkin')">
+📋 Daily Check-In
+<small>Weight, sleep, energy and soreness</small>
+</button>
+
+<button class="menu" onclick="show('workout')">
+💪 Today's Workout
+<small>Create and complete your workout checklist</small>
+</button>
+
+<button class="menu" onclick="openProgress()">
+📈 My Progress
+<small>Review your saved fitness history</small>
+</button>
+
+<button class="menu" onclick="show('nutrition')">
+🍽️ Nutrition
+<small>Fuel your body</small>
+</button>
+
+<button class="menu" onclick="show('recovery')">
+❤️ Recovery
+<small>Rest, recover and rebuild</small>
+</button>
+
+<button class="menu" onclick="show('achievements')">
+🏆 My Accomplishments
+<small>Celebrate your milestones</small>
+</button>
+
+<button onclick="show('bobbie')">
+💬 ASK BOBBIE
+</button>
+</section>
+
+<section id="checkin" class="hidden">
+<div class="card">
+<h2>Daily Fitness Check-In</h2>
+<form id="checkForm">
+<label for="weight">Weight (lbs) — optional</label>
+<input id="weight" type="number" min="1" step="0.1" placeholder="165">
+
+<label for="sleep">Hours of sleep</label>
+<input id="sleep" type="number" min="0" max="24" step="0.5" required>
+
+<label for="energy">Energy level (1–10)</label>
+<input id="energy" type="number" min="1" max="10" required>
+
+<label for="soreness">Soreness (0–10)</label>
+<input id="soreness" type="number" min="0" max="10" required>
+
+<label for="notes">How are you feeling?</label>
+<textarea id="notes" rows="4" placeholder="Tell me how you're feeling today..."></textarea>
+
+<button type="submit">Save Daily Check-In</button>
+</form>
+<p id="checkStatus" class="success" role="status"></p>
+</div>
+</section>
+
+<section id="workout" class="hidden">
+<div class="card">
+<h2>Today's Workout</h2>
+<p id="workoutDate"></p>
+<form id="exerciseForm">
+<label for="exerciseName">Exercise</label>
+<input id="exerciseName" placeholder="Lat pulldown" required maxlength="100">
+
+<label for="sets">Sets</label>
+<input id="sets" type="number" min="1" max="100" value="3" required>
+
+<label for="reps">Reps</label>
+<input id="reps" type="number" min="1" max="500" value="12" required>
+
+<label for="load">Weight / resistance</label>
+<input id="load" placeholder="90 lbs" maxlength="60">
+
+<button type="submit">+ Add Exercise</button>
+</form>
+<h3>Workout Checklist</h3>
+<p id="workoutCount"></p>
+<div id="exerciseList"></div>
+<button onclick="finishWorkout()">Finish & Save Workout</button>
+<p id="workoutStatus" class="success" role="status"></p>
+</div>
+</section>
+
+<section id="progress" class="hidden">
+<div class="card">
+<h2>My Progress</h2>
+<h3>Daily Check-Ins</h3>
+<div id="checkHistory"></div>
+<h3>Completed Workouts</h3>
+<div id="workoutHistory"></div>
+</div>
+</section>
+
+<section id="nutrition" class="hidden">
+<div class="card">
+<h2>Nutrition</h2>
+<p>Fuel your training with balanced meals, adequate protein, carbohydrates and hydration.</p>
+<p class="notice">Personalized nutrition tracking is coming in a future update.</p>
+<button onclick="show('bobbie')">Ask Bobbie About Nutrition</button>
+</div>
+</section>
+
+<section id="recovery" class="hidden">
+<div class="card">
+<h2>Recovery</h2>
+<p>Recovery is part of building strength.</p>
+<p>Prioritize sleep, hydration and appropriate rest between workouts.</p>
+<p>Stop exercises that cause sharp or worsening pain.</p>
+<p class="notice">Personalized recovery tracking is planned for a future update.</p>
+<button onclick="show('bobbie')">Ask Bobbie About Recovery</button>
+</div>
+</section>
+
+<section id="achievements" class="hidden">
+<div class="card">
+<h2>My Accomplishments</h2>
+<p>Celebrate your effort, consistency and progress.</p>
+<p id="achievementCount"></p>
+<p class="notice">Custom badges and accomplishment posters are planned for future updates.</p>
+</div>
+</section>
+
+<section id="bobbie" class="hidden">
+<div class="card">
+<h2>💬 Ask Bobbie</h2>
+<p>Your AI fitness companion.</p>
+<p>Need help with an exercise, workout adjustment, nutrition or recovery?</p>
+<a class="button" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
+<button class="secondary" onclick="copyContext()">Copy My Fitness Check-In</button>
+<p id="copyStatus" role="status"></p>
+<p class="notice">
+Integrated AI coaching is under development.
+For now, open ChatGPT and continue your conversation there.
+Your fitness data is not automatically shared with ChatGPT.
+</p>
+</div>
+</section>
+
+<footer>
+Made with He[ART]. Built with Passion.<br>
+A Project 623 Initiative<br>
+Development Preview v0.1.0<br>
+Foundation Edition
+</footer>
+</main>
+
+<nav class="dock">
+<button class="secondary" onclick="show('home')">⌂ Home</button>
+<button onclick="show('bobbie')">💬 Ask Bobbie</button>
+</nav>
+
+<script>
+const $=id=>document.getElementById(id);
+
+function read(key,fallback){
+ try{
+  return JSON.parse(localStorage.getItem('legacy623_'+key))??fallback;
+ }catch(e){return fallback}
+}
+
+function save(key,value){
+ try{
+  localStorage.setItem('legacy623_'+key,JSON.stringify(value));
+  return true;
+ }catch(e){
+  alert('Unable to save on this device.');
+  return false;
+ }
+}
+
+function today(){
+ return new Date().toLocaleDateString();
+}
+
+function show(id){
+ document.querySelectorAll('main section').forEach(s=>{
+  s.classList.toggle('hidden',s.id!==id);
+ });
+ if(id==='workout')renderWorkout();
+ if(id==='achievements'){
+  $('achievementCount').textContent=
+   read('workouts',[]).length+' workouts saved.';
+ }
+ window.scrollTo(0,0);
+}
+
+$('checkForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const record={
+  date:today(),
+  weight:$('weight').value,
+  sleep:$('sleep').value,
+  energy:$('energy').value,
+  soreness:$('soreness').value,
+  notes:$('notes').value
+ };
+ const history=read('checkins',[]);
+ history.unshift(record);
+ if(save('checkins',history)){
+  $('checkStatus').textContent='✓ Daily check-in saved!';
+ }
+});
+
+function getDraft(){
+ return read('draft_'+today(),[]);
+}
+
+$('exerciseForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const list=getDraft();
+ list.push({
+  name:$('exerciseName').value.trim(),
+  sets:$('sets').value,
+  reps:$('reps').value,
+  load:$('load').value,
+  done:false
+ });
+ if(save('draft_'+today(),list)){
+  $('exerciseName').value='';
+  $('load').value='';
+  $('workoutStatus').textContent='';
+  renderWorkout();
+ }
+});
+
+function renderWorkout(){
+ const list=getDraft();
+ $('workoutDate').textContent=today();
+ $('workoutCount').textContent=
+ list.filter(x=>x.done).length+' / '+list.length+' exercises completed';
+ $('exerciseList').replaceChildren();
+
+ list.forEach((item,i)=>{
+  const row=document.createElement('div');
+  row.className='exercise';
+  const label=document.createElement('label');
+  const check=document.createElement('input');
+  check.type='checkbox';
+  check.checked=item.done;
+  check.addEventListener('change',()=>{
+   const updated=getDraft();
+   updated[i].done=check.checked;
+   save('draft_'+today(),updated);
+   renderWorkout();
+  });
+  const text=document.createElement('span');
+  text.textContent=item.name+' — '+item.sets+' × '+item.reps+
+   (item.load?' @ '+item.load:'');
+  if(item.done)text.style.textDecoration='line-through';
+  label.append(check,text);
+  row.append(label);
+  const remove=document.createElement('button');
+  remove.className='secondary';
+  remove.textContent='Remove';
+  remove.onclick=()=>{
+   const updated=getDraft();
+   updated.splice(i,1);
+   save('draft_'+today(),updated);
+   renderWorkout();
+  };
+  row.append(remove);
+  $('exerciseList').append(row);
+ });
+}
+
+function finishWorkout(){
+ const list=getDraft();
+ if(!list.length){
+  alert('Add exercises first.');
+  return;
+ }
+ if(!list.some(x=>x.done)){
+  alert('Complete at least one exercise first.');
+  return;
+ }
+ if(!confirm('Save this workout to your fitness history?'))return;
+ const history=read('workouts',[]);
+ history.unshift({date:today(),exercises:list});
+ if(save('workouts',history)){
+  save('draft_'+today(),[]);
+  renderWorkout();
+  $('workoutStatus').textContent='✓ Workout saved! Great work!';
+ }
+}
+
+function addRecord(container,text){
+ const div=document.createElement('div');
+ div.className='record';
+ div.textContent=text;
+ container.append(div);
+}
+
+function openProgress(){
+ show('progress');
+ const checks=$('checkHistory');
+ const workouts=$('workoutHistory');
+ checks.replaceChildren();
+ workouts.replaceChildren();
+
+ const history=read('checkins',[]);
+ if(!history.length)addRecord(checks,'No check-ins yet.');
+
+ history.forEach(x=>{
+  addRecord(checks,
+   x.date+
+   '\nWeight: '+(x.weight?x.weight+' lbs':'Not entered')+
+   '\nSleep: '+x.sleep+' hours'+
+   '\nEnergy: '+x.energy+'/10'+
+   '\nSoreness: '+x.soreness+'/10'+
+   '\n'+x.notes);
+ });
+
+ const sessions=read('workouts',[]);
+ if(!sessions.length)addRecord(workouts,'No workouts saved yet.');
+
+ sessions.forEach(x=>{
+  addRecord(workouts,x.date+'\n'+x.exercises.map(y=>
+   (y.done?'✓ ':'○ ')+y.name+' — '+y.sets+' × '+y.reps+
+   (y.load?' @ '+y.load:'')
+  ).join('\n'));
+ });
+}
+
+async function copyContext(){
+ const latest=read('checkins',[])[0];
+ if(!latest){
+  $('copyStatus').textContent='Complete a daily check-in first.';
+  return;
+ }
+ const message='LEGACY 623 Fitness Check-In\n'+
+  'Date: '+latest.date+
+  '\nWeight: '+(latest.weight?latest.weight+' lbs':'Not entered')+
+  '\nSleep: '+latest.sleep+' hours'+
+  '\nEnergy: '+latest.energy+'/10'+
+  '\nSoreness: '+latest.soreness+'/10'+
+  '\nNotes: '+latest.notes+
+  '\nBobbie, please help me plan or adjust my workout.';
+ try{
+  await navigator.clipboard.writeText(message);
+  $('copyStatus').textContent='✓ Copied! Paste into your ChatGPT conversation.';
+ }catch(e){
+  $('copyStatus').textContent='Clipboard unavailable. Enter your check-in manually in ChatGPT.';
+ }
+}
+
+const latest=read('checkins',[])[0];
+if(latest&&latest.date===today()){
+ ['weight','sleep','energy','soreness','notes'].forEach(id=>{
+  $(id).value=latest[id]??'';
+ });
+}
+</script>
+</body>
+</html>
