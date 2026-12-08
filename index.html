@@ -367,7 +367,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.3
+Development Preview v0.2.4
 </footer>
 </main>
 
@@ -737,7 +737,8 @@ function makePlan(choice,goal,goalType,check,parts=[]){
  const target=/strength|stronger/i.test(goal) ? 'strength' : /endurance|stamina/i.test(goal) ? 'endurance' :
   /muscle|size|hypertrophy/i.test(goal) ? 'muscle' : goalType;
  const fullDose={strength:[3,6],muscle:[3,10],endurance:[2,15],general:[2,10]};
- const [sets,reps]=recovery==='very low' ? [1,6] : recovery==='normal' ? fullDose[target] : [2,8];
+ const [defaultSets,reps]=recovery==='very low' ? [1,6] : recovery==='normal' ? fullDose[target] : [2,8];
+ const sets=choice==='Body Parts'?3:defaultSets;
  const description=recovery==='very low' ? 'Very low recovery. Consider resting today. If you choose to train, keep this session short and easy.' :
   recovery==='low' ? 'Reduced volume for today’s check-in. Use a light load and leave several reps in reserve.' :
   recovery==='unknown' ? 'Starting light without a check-in from today.' :
