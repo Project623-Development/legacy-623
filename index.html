@@ -413,7 +413,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.15
+Development Preview v0.2.16
 </footer>
 </main>
 <dialog id="compilationDialog" aria-labelledby="compilationTitle">
@@ -651,6 +651,7 @@ function renderWorkout(){
   check.addEventListener('change',()=>{
    const updated=getDraft();
    updated[i].done=check.checked;
+   updated[i].setDetails.forEach(set=>set.done=check.checked);
    save('draft_'+today(),updated);
    renderWorkout();
   });
@@ -665,7 +666,7 @@ function renderWorkout(){
   addExerciseGuides(heading,row,item);
   addBarWeight(row,item,i);
   item.setDetails.forEach((set,index)=>{
-   row.append(createSetRow(set,index,(key,input)=>{
+   const setRow=createSetRow(set,index,(key,input)=>{
     const updated=getDraft();
     const current=updated[i]?.setDetails[index];
     if(!current)return;
@@ -677,8 +678,14 @@ function renderWorkout(){
     const previous=current[key];
     current[key]=key==='reps'?Number(input.value):input.value.trim();
     if(!save('draft_'+today(),updated))input.value=previous;
-   }));
+   });
+   const completed=document.createElement('label');
+   const tick=document.createElement('input'); tick.type='checkbox'; tick.checked=set.done??item.done;
+   tick.onchange=()=>{const draft=getDraft(); const ex=draft[i]; ex.setDetails[index].done=tick.checked; ex.done=ex.setDetails.every(x=>x.done??false); if(save('draft_'+today(),draft))renderWorkout();};
+   completed.append(tick,' Set completed'); setRow.append(completed); if(tick.checked)setRow.style.borderColor='#49b978'; row.append(setRow);
   });
+  const move=(delta)=>{const draft=getDraft(); const j=i+delta;if(j<0||j>=draft.length)return; [draft[i],draft[j]]=[draft[j],draft[i]];if(save('draft_'+today(),draft))renderWorkout();};
+  const up=makeButton('↑ Move up',()=>move(-1));up.disabled=i===0;const down=makeButton('↓ Move down',()=>move(1));down.disabled=i===list.length-1;row.append(up,down);
   const addSet=makeButton('+ Add Set',()=>{
    const updated=getDraft();
    const exercise=updated[i];
@@ -714,7 +721,7 @@ function finishWorkout(){
   alert('Add exercises first.');
   return;
  }
- if(!list.some(x=>x.done)){
+ if(!list.some(x=>x.done||x.setDetails.some(set=>set.done))){
   alert('Complete at least one exercise first.');
   return;
  }
