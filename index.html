@@ -191,10 +191,10 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 
 <button class="menu" onclick="show('workout')">
 💪 Today's Workout
-<small>Create and complete your workout checklist</small>
+<small>Start or resume today's saved workout</small>
 </button>
 
-<button class="menu" onclick="show('planner')">Build a Workout</button>
+<button class="menu" onclick="openPrebuild()">Prebuild a Workout<small>Plan workouts for a future date</small></button><button class="menu" onclick="show('schedule')">My Workout Calendar<small>View, edit or reschedule planned workouts</small></button>
 <button class="menu" onclick="show('media')">My Exercise Videos</button>
 <button class="menu" id="resumePost" hidden onclick="show('post')">Finish Post-Workout Check-In</button>
 
@@ -250,7 +250,7 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 
 <section id="planner" class="hidden">
 <div class="card">
-<form id="planForm">
+<form id="planForm"><div id="prebuildFields" hidden><h2>Prebuild a Workout</h2><label for="plannedDate">Workout date</label><input id="plannedDate" type="date"><label for="plannedName">Workout name (optional)</label><input id="plannedName" maxlength="100"><p>Choose a workout type below, or create your own.</p><button type="button" onclick="editScheduled()">Create or edit manually</button></div>
 <h2 class="goal-heading"><label for="goal">What do you want to accomplish today?</label></h2>
 <textarea id="goal" maxlength="400" rows="2" placeholder="Example: Build muscle and focus on my upper back and biceps"></textarea>
 <label for="goalType">Training goal</label>
@@ -276,6 +276,8 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 </div>
 </section>
 
+<section id="schedule" class="hidden"><div class="card"><h2>My Workout Calendar</h2><div id="scheduledList"></div><button onclick="openPrebuild()">Prebuild a Workout</button></div></section>
+<section id="scheduleEdit" class="hidden"><div class="card"><h2>Edit planned workout</h2><label for="editDate">Date</label><input id="editDate" type="date"><label for="editName">Workout name</label><input id="editName" maxlength="100"><div id="scheduledExercises"></div><button type="button" onclick="addScheduledExercise()">+ Add exercise</button><button type="button" onclick="saveScheduledEdit()">Save planned workout</button><button class="secondary" onclick="show('schedule')">Cancel</button></div></section>
 <section id="workout" class="hidden">
 <div class="card">
 <h2>Today's Workout</h2>
@@ -298,7 +300,7 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 
 <button type="submit">+ Add Exercise</button>
 </form>
-<button class="secondary" onclick="show('planner')">Choose a Workout</button>
+<button class="secondary" onclick="prebuildMode=false;show('planner')">Choose a Workout</button>
 <button onclick="finishWorkout()">Finish & Save Workout</button>
 <p id="workoutStatus" class="success" role="status"></p>
 <button id="generateCompilation" type="button" hidden>Generate a quick compilation video using today's workout</button>
@@ -415,7 +417,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.23
+Development Preview v0.2.24
 </footer>
 </main>
 <dialog id="compilationDialog" aria-labelledby="compilationTitle">
@@ -498,13 +500,14 @@ function show(id){
  if(currentPage===id) return;
  stopDictation();
  if(currentPage==='recording') closeRecorder();
- if(currentPage==='workout'){clearCompilation();expandedWorkoutIndex=-1;}
+ if(currentPage==='workout'){clearCompilation();save('resume_'+today(),expandedWorkoutIndex);}
  if(currentPage==='media'||currentPage==='progress') clearMediaUrls();
  currentPage=id;
  document.querySelectorAll('main section').forEach(s=>{
   s.classList.toggle('hidden',s.id!==id);
  });
- if(id==='workout')renderWorkout();
+ if(id==='workout'){activateScheduled();expandedWorkoutIndex=read('resume_'+today(),-1);expandedWorkoutDate=today();renderWorkout();}
+ if(id==='schedule')renderSchedule();
  if(id==='planner')renderPlanner();
  if(id==='media')void renderVideos();
  if(id==='home')$('resumePost').hidden=!pendingWorkout();
@@ -530,7 +533,8 @@ $('checkForm').addEventListener('submit',e=>{
  history.unshift(record);
  if(save('checkins',history)){
   $('checkStatus').textContent='✓ Daily check-in saved!';
-  show('planner');
+  activateScheduled();
+  if(getDraft().length){const level=recoveryLevel(record);if(level==='low'||level==='very low')alert('Your recovery is low. Consider lighter weights, fewer sets or rest. Your saved workout has not been changed.');show('workout');}else{prebuildMode=false;show('planner');}
  }
 });
 
@@ -639,6 +643,7 @@ let expandedWorkoutIndex=-1, expandedWorkoutDate='';
 function renderWorkout(){
  if(expandedWorkoutDate!==today()){expandedWorkoutDate=today();expandedWorkoutIndex=-1;}
  const list=getDraft();
+ if(expandedWorkoutIndex>=list.length)expandedWorkoutIndex=-1;save('resume_'+today(),expandedWorkoutIndex);
  $('workoutDate').textContent=today();
  const plan=read('plan_'+today(),null);
  $('planSummary').textContent=plan ? plan.label+' · '+plan.description : '';
@@ -784,6 +789,7 @@ function finishWorkout(){
  history.unshift(workout);
  if(save('workouts',history)){
   save('draft_'+today(),[]);
+  save('resume_'+today(),-1);save('activated_'+localISO(),true);
   save('plan_'+today(),null);
   $('postForm').reset();
   $('postStatus').textContent='Workout saved. Add your post-workout check-in.';
@@ -943,10 +949,12 @@ function makePlan(choice,goal,goalType,check,parts=[]){
 }
 
 function renderPlanner(){
+ $('prebuildFields').hidden=!prebuildMode;if(prebuildMode){$('plannedDate').min=localISO();if(!$('plannedDate').value||$('plannedDate').value<localISO())$('plannedDate').value=localISO();}
+
  const goal=read('goal',{text:'',type:'general'});
  $('goal').value=goal.text;
  $('goalType').value=goal.type;
- const check=read('checkins',[]).find(item=>item.date===today());
+ const check=prebuildMode&&$('plannedDate').value!==localISO()?null:read('checkins',[]).find(item=>item.date===today());
  const level=recoveryLevel(check);
  $('readiness').textContent=level==='very low' ? 'Your check-in suggests very low recovery. Rest is an option today. Any generated plan will be light and short.' :
   level==='low' ? 'Your check-in calls for a lighter session today.' :
@@ -982,15 +990,26 @@ $('bodyParts').onchange=()=>$('bodyStatus').textContent='';
 function buildPlan(choice,parts=[]){
  const goal={text:$('goal').value.trim(),type:$('goalType').value};
  const check=read('checkins',[]).find(item=>item.date===today());
+ if(prebuildMode){const date=$('plannedDate').value;if(!date||date<localISO()){alert('Choose today or a future date.');return;}const plan=makePlan(choice,goal.text,goal.type,date===localISO()?check:{sleep:8,energy:8,soreness:0,notes:''},parts);scheduledEdit={date,name:$('plannedName').value.trim()||plan.label,exercises:plan.exercises,description:'Planned workout; review recovery on the day.',goal};scheduledOriginal=null;openScheduleEditor();return;}
  if(getDraft().length&&!confirm('Replace today’s workout checklist with this plan?'))return;
  const {label,description,exercises}=makePlan(choice,goal.text,goal.type,check,parts);
  if(!save('draft_'+today(),exercises))return;
  save('goal',goal);
- save('plan_'+today(),{label,description,goal});
+ save('plan_'+today(),{label,description,goal});save('resume_'+today(),-1);expandedWorkoutIndex=-1;
  $('workoutStatus').textContent='';
  show('workout');
 }
 
+let prebuildMode=false,scheduledEdit=null,scheduledOriginal=null;
+function localISO(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function openPrebuild(){prebuildMode=true;show('planner');renderPlanner();}
+function activateScheduled(){const date=localISO(),plans=read('scheduledWorkouts',{}),plan=plans[date];if(!plan||getDraft().length||read('activated_'+date,false))return;if(save('draft_'+today(),plan.exercises)){save('plan_'+today(),{label:plan.name,description:plan.description,goal:plan.goal});save('activated_'+date,true);}}
+function renderSchedule(){const root=$('scheduledList');root.replaceChildren();const plans=read('scheduledWorkouts',{});for(const date of Object.keys(plans).sort()){const plan=plans[date];const card=document.createElement('div');card.className='record';const title=document.createElement('p');title.textContent=date+' · '+plan.name+' · '+plan.exercises.length+' exercises'+(read('activated_'+date,false)?' · Started':'');card.append(title,makeButton('Edit / reschedule',()=>{scheduledOriginal=date;scheduledEdit=JSON.parse(JSON.stringify(plan));scheduledEdit.date=date;openScheduleEditor();}),makeButton('Remove planned workout',()=>{if(confirm('Remove this calendar entry? Active workout and history will not be deleted.')){const all=read('scheduledWorkouts',{});delete all[date];if(save('scheduledWorkouts',all))renderSchedule();}}));root.append(card);}if(!root.children.length)root.textContent='No scheduled workouts yet.';}
+function editScheduled(){const date=$('plannedDate').value;if(!date||date<localISO()){alert('Choose a valid date.');return;}const existing=read('scheduledWorkouts',{})[date];scheduledOriginal=existing?date:null;scheduledEdit=existing?JSON.parse(JSON.stringify(existing)):{date,name:$('plannedName').value.trim()||'My workout',exercises:[],description:'Prebuilt workout',goal:{text:$('goal').value,type:$('goalType').value}};scheduledEdit.date=date;openScheduleEditor();}
+function openScheduleEditor(){show('scheduleEdit');$('editDate').min=localISO();$('editDate').value=scheduledEdit.date;$('editName').value=scheduledEdit.name;renderScheduledExercises();}
+function renderScheduledExercises(){const root=$('scheduledExercises');root.replaceChildren();scheduledEdit.exercises.forEach((ex,i)=>{const card=document.createElement('div');card.className='exercise';const name=document.createElement('input');name.value=ex.name;name.placeholder='Exercise name';name.oninput=()=>ex.name=name.value;card.append(name);ex.setDetails.forEach((set,j)=>{card.append(createSetRow(set,j,(key,input)=>{if(input.checkValidity())set[key]=key==='reps'?Number(input.value):input.value;}));});card.append(makeButton('+ Add set',()=>{ex.setDetails.push({reps:12,load:'',done:false});renderScheduledExercises();}),makeButton('Remove last set',()=>{if(ex.setDetails.length>1){ex.setDetails.pop();renderScheduledExercises();}}),makeButton('Move up',()=>{if(i>0){[scheduledEdit.exercises[i-1],scheduledEdit.exercises[i]]=[ex,scheduledEdit.exercises[i-1]];renderScheduledExercises();}}),makeButton('Remove exercise',()=>{scheduledEdit.exercises.splice(i,1);renderScheduledExercises();}));root.append(card);});}
+function addScheduledExercise(){scheduledEdit.exercises.push({name:'',done:false,setDetails:[{reps:12,load:'',done:false}]});renderScheduledExercises();}
+function saveScheduledEdit(){const date=$('editDate').value,name=$('editName').value.trim();if(!date||date<localISO()||!name||!scheduledEdit.exercises.length||scheduledEdit.exercises.some(x=>!x.name.trim()||x.setDetails.some(y=>!Number.isInteger(+y.reps)||+y.reps<1||+y.reps>500))){alert('Enter a valid date, workout name, exercises and reps.');return;}const all=read('scheduledWorkouts',{});if(all[date]&&date!==scheduledOriginal&&!confirm('Replace the scheduled plan for this date?'))return;if(scheduledOriginal&&scheduledOriginal!==date)delete all[scheduledOriginal];all[date]={...scheduledEdit,date,name};if(save('scheduledWorkouts',all)){if(date===localISO())activateScheduled();show('schedule');}}
 function makeButton(label,action){
  const button=document.createElement('button');
  button.type='button';
