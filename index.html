@@ -129,7 +129,9 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 .body-parts input{width:20px;height:20px;margin:0;accent-color:#b51030}
 .bar-weight{display:block;margin:12px 0}
 .bar-weight input{margin:4px 0 0}
-.exercise-guides{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.exercise-heading,.exercise-guides{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.exercise-heading{margin:10px 0}
+.exercise-heading label{margin:0}
 .exercise-guides button,.exercise-guides a.button{width:auto;margin:0;padding:9px 12px;font-size:14px;text-align:center}
 </style>
 </head>
@@ -371,7 +373,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.7
+Development Preview v0.2.8
 </footer>
 </main>
 
@@ -568,7 +570,11 @@ function renderWorkout(){
   text.textContent=item.name;
   if(item.done)text.style.textDecoration='line-through';
   label.append(check,text);
-  row.append(label);
+  const heading=document.createElement('div');
+  heading.className='exercise-heading';
+  heading.append(label);
+  row.append(heading);
+  addExerciseGuides(heading,row,item);
   addBarWeight(row,item,i);
   item.setDetails.forEach((set,index)=>{
    row.append(createSetRow(set,index,(key,input)=>{
@@ -607,7 +613,6 @@ function renderWorkout(){
    save('draft_'+today(),updated);
    renderWorkout();
   };
-  addExerciseGuides(row,item);
   row.append(makeButton('Record '+item.name,()=>openRecorder(item.name)));
   row.append(remove);
   $('exerciseList').append(row);
@@ -842,7 +847,7 @@ function makeButton(label,action){
  return button;
 }
 
-function addExerciseGuides(row,item){
+function addExerciseGuides(heading,row,item){
  const move=catalog.find(x=>x.name.toLowerCase()===item.name.toLowerCase());
  const actions=document.createElement('div');
  actions.className='exercise-guides';
@@ -872,8 +877,8 @@ function addExerciseGuides(row,item){
  guide.textContent=move?'Watch Exercise Demo':'Find Exercise Demo';
  guide.href=move?(move.video.startsWith('https://')?move.video:'https://musclewiki.com/exercise/'+move.video) :
   'https://www.youtube.com/results?search_query='+encodeURIComponent(item.name+' exercise form demonstration');
- actions.append(guide);
- row.append(actions);
+ actions.prepend(guide);
+ heading.append(actions);
  if(move)row.append(pictures);
 }
 
