@@ -415,7 +415,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.21
+Development Preview v0.2.22
 </footer>
 </main>
 <dialog id="compilationDialog" aria-labelledby="compilationTitle">
@@ -2043,6 +2043,9 @@ function renderStrengthReview(container){
  const eligible=dated.filter(w=>new Date(w.date+'T00:00:00')>=start&&new Date(w.date+'T00:00:00')<=end);
  const info=document.createElement('p');info.textContent='Suggestions only. Review your last 14 calendar days; never increase resistance through pain or poor form.';panel.append(info);
  if(!dated.some(w=>new Date(w.date+'T00:00:00')<=start)){addRecord(panel,'Collect two weeks of workout history to unlock your review.');container.append(panel);return;}
+ const checkins=read('checkins',[]).filter(c=>c.date>=start.toISOString().slice(0,10)&&c.date<=today()).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
+ const recoveryRisk=checkins.some(c=>(c.sleep!==''&&c.sleep!=null&&Number(c.sleep)<6)||(c.energy!==''&&c.energy!=null&&Number(c.energy)<=4)||(c.soreness!==''&&c.soreness!=null&&Number(c.soreness)>=7));
+ addRecord(panel,'Smart Recovery: '+(!checkins.length?'No recent check-ins; recovery is unknown.':recoveryRisk?'Recent check-ins suggest caution. Maintain or reduce training intensity.':'No caution flags in recent check-ins; assess how you feel before training.'));
  const groups=new Map();
  for(const w of eligible){for(const ex of w.exercises||[]){const key=ex.name.trim().toLowerCase();if(!groups.has(key))groups.set(key,{name:ex.name,sessions:[]});groups.get(key).sessions.push({date:w.date,sets:exerciseSets(ex).map(x=>({...x,done:x.done??ex.done}))});}}
  const parseLoad=v=>{const m=String(v??'').trim().match(/^(\d+(?:\.\d+)?)\s*(lbs?|kg)?$/i);return m?{value:Number(m[1]),unit:m[2]?.toLowerCase()==='kg'?'kg':'lbs'}:null;};
@@ -2052,12 +2055,25 @@ function renderStrengthReview(container){
  const same=loads.length&&loads.every(x=>x&&x.value>0&&x.unit===loads[0].unit&&x.value===loads[0].value)&&recent[1].sets.every(x=>{const p=parseLoad(x.load);return p&&p.unit===loads[0].unit&&p.value===loads[0].value;});
  const reps=last.sets.map(x=>x.reps).join('/');
  let suggestion='Keep '+last.sets.length+' sets at '+reps+' reps; maintain current resistance and collect feedback.';
- if(hard||!completed)suggestion='Do not increase resistance. Consider fewer sets or lighter resistance if recovery or technique is poor. Stop painful exercises.';
+ if(hard||!completed||recoveryRisk)suggestion='Do not increase resistance. Consider fewer sets or lighter resistance if recovery or technique is poor. Stop painful exercises.';
  else if(easy&&same){const p=loads[0];const increment=p.value*.025;const next=Math.round((p.value+increment)*100)/100;suggestion='Consider '+next+' '+p.unit+' (about 2.5% more), only if a suitable small increment is available. Keep '+last.sets.length+' sets at '+reps+' reps. Otherwise keep the weight and consider one extra rep on a set.';}
  else if(easy)suggestion='Consider one extra rep on a set at current resistance; mixed or unrecognized weights prevent a reliable weight estimate. Keep '+last.sets.length+' sets.';
- addRecord(panel,group.name+' · '+days.length+' training days\n'+suggestion);
+ const rec=document.createElement('div');rec.className='record';addRecord(rec,group.name+' · '+days.length+' training days\n'+suggestion);
+ const key=today()+'|'+group.name.toLowerCase();const prior=read('progressionDecisions',[]).find(x=>x.key===key);
+ const note=document.createElement('textarea');note.placeholder='Optional adjustment or reason';note.maxLength=500;note.value=prior?.note||'';
+ const status=document.createElement('p');status.textContent=prior?'Decision: '+prior.decision:'No decision yet.';
+ rec.append(note);
+ for(const decision of ['Accept','Modify','Decline'])rec.append(makeButton(decision,()=>{if(decision==='Modify'&&!note.value.trim()){note.focus();return;}const log=read('progressionDecisions',[]).filter(x=>x.key!==key);log.unshift({key,date:today(),exercise:group.name,suggestion,decision,note:note.value.trim()});if(save('progressionDecisions',log))status.textContent='Decision: '+decision+' (recorded; workout unchanged)';}));
+ rec.append(status);panel.append(rec);
  }
  if(!groups.size)addRecord(panel,'No workouts in this review window.');
+ const muscles=new Map();let unknown=0;
+ for(const w of eligible)for(const ex of w.exercises||[]){const n=exerciseSets(ex).filter(x=>x.done??ex.done).length;if(!n)continue;const entry=catalog.find(c=>c[0].toLowerCase()===ex.name.trim().toLowerCase());if(entry)muscles.set(entry[2],(muscles.get(entry[2])||0)+n);else unknown+=n;}
+ addRecord(panel,'Muscle-group coverage · completed sets (primary catalog group only)\n'+['Chest','Shoulders','Triceps','Back','Biceps','Forearms','Legs','Core'].map(m=>m+': '+(muscles.get(m)||0)).join('\n')+'\nUnclassified sets: '+unknown+'\nZero or low recorded coverage may merit review; this is not proof of undertraining.');
+ const records=new Map();
+ for(const w of dated)for(const ex of w.exercises||[]){const k=ex.name.trim().toLowerCase();for(const set of exerciseSets(ex)){if(!(set.done??ex.done))continue;const load=parseLoad(set.load);if(!load||load.value<=0||!Number.isFinite(Number(set.reps)))continue;const id=k+'|'+load.unit;const r=records.get(id)||{name:ex.name,unit:load.unit,weight:0,reps:0,volume:0};if(load.value>r.weight||(load.value===r.weight&&Number(set.reps)>r.reps)){r.weight=load.value;r.reps=Number(set.reps);}r.volume=Math.max(r.volume,load.value*Number(set.reps));records.set(id,r);}}
+ addRecord(panel,'Personal records · all saved completed sets\n'+([...records.values()].map(r=>r.name+': '+r.weight+' '+r.unit+' × '+r.reps+' reps; best single-set volume '+r.volume+' '+r.unit+'·reps').join('\n')||'No comparable numeric weights recorded.'));
+ const log=read('progressionDecisions',[]);addRecord(panel,'Progression history\n'+(log.slice(0,50).map(r=>r.date+' · '+r.exercise+' · '+r.decision+'\n'+r.suggestion+(r.note?'\n'+r.note:'')).join('\n\n')||'No decisions saved yet.'));
  container.append(panel);
 }
 
