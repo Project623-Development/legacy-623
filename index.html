@@ -415,7 +415,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.20
+Development Preview v0.2.21
 </footer>
 </main>
 <dialog id="compilationDialog" aria-labelledby="compilationTitle">
@@ -813,6 +813,7 @@ function openProgress(){
    '\n'+x.notes);
  });
 
+ renderStrengthReview(workouts);
  const sessions=read('workouts',[]);
  if(!sessions.length)addRecord(workouts,'No workouts saved yet.');
 
@@ -2032,6 +2033,33 @@ $('victorySave').onclick=async()=>{if(!victoryBlob)return;try{await mediaRequest
 async function shareVictory(blob){const file=new File([blob],'legacy623-victory.png',{type:'image/png'});try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return;}}catch(e){if(e.name==='AbortError')return;}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 $('victoryExport').onclick=()=>{if(victoryBlob)void shareVictory(victoryBlob);};
 $('loadVictoryGallery').onclick=async()=>{const target=$('victoryGallery');target.replaceChildren();try{const all=await mediaRequest('readonly',store=>store.getAll());const posters=all.filter(x=>x.kind==='poster');if(!posters.length)target.textContent='No posters saved yet.';for(const p of posters){const img=document.createElement('img');img.src=mediaUrl(p.blob);img.alt='Saved victory poster';img.style.width='100%';target.append(img,makeButton('Save / Share',()=>shareVictory(p.blob)));}}catch{target.textContent='Could not open poster gallery.';}};
+
+
+function renderStrengthReview(container){
+ const panel=document.createElement('section');panel.className='record';
+ const title=document.createElement('h3');title.textContent='Smart Strength Progression · 14-Day Review';panel.append(title);
+ const history=read('workouts',[]);const end=new Date(today()+'T00:00:00');const start=new Date(end);start.setDate(start.getDate()-13);
+ const dated=history.filter(w=>/^\d{4}-\d{2}-\d{2}$/.test(w.date||''));
+ const eligible=dated.filter(w=>new Date(w.date+'T00:00:00')>=start&&new Date(w.date+'T00:00:00')<=end);
+ const info=document.createElement('p');info.textContent='Suggestions only. Review your last 14 calendar days; never increase resistance through pain or poor form.';panel.append(info);
+ if(!dated.some(w=>new Date(w.date+'T00:00:00')<=start)){addRecord(panel,'Collect two weeks of workout history to unlock your review.');container.append(panel);return;}
+ const groups=new Map();
+ for(const w of eligible){for(const ex of w.exercises||[]){const key=ex.name.trim().toLowerCase();if(!groups.has(key))groups.set(key,{name:ex.name,sessions:[]});groups.get(key).sessions.push({date:w.date,sets:exerciseSets(ex).map(x=>({...x,done:x.done??ex.done}))});}}
+ const parseLoad=v=>{const m=String(v??'').trim().match(/^(\d+(?:\.\d+)?)\s*(lbs?|kg)?$/i);return m?{value:Number(m[1]),unit:m[2]?.toLowerCase()==='kg'?'kg':'lbs'}:null;};
+ for(const group of groups.values()){
+ const sessions=group.sessions.sort((a,b)=>b.date.localeCompare(a.date));const days=[...new Set(sessions.map(x=>x.date))];if(days.length<2){addRecord(panel,group.name+': insufficient repeated sessions; keep current plan.');continue;}
+ const recent=days.slice(0,2).map(d=>sessions.find(x=>x.date===d));const last=recent[0];const loads=last.sets.map(x=>parseLoad(x.load));const completed=recent.every(w=>w.sets.length&&w.sets.every(x=>x.done));const easy=recent.every(w=>w.sets.slice(-2).every(x=>['Easy','Moderate'].includes(x.feeling)));const hard=recent.some(w=>w.sets.some(x=>x.feeling==='Very hard'||/\b(pain|hurt|injury|dizzy)\b/i.test(x.feedback||'')));
+ const same=loads.length&&loads.every(x=>x&&x.value>0&&x.unit===loads[0].unit&&x.value===loads[0].value)&&recent[1].sets.every(x=>{const p=parseLoad(x.load);return p&&p.unit===loads[0].unit&&p.value===loads[0].value;});
+ const reps=last.sets.map(x=>x.reps).join('/');
+ let suggestion='Keep '+last.sets.length+' sets at '+reps+' reps; maintain current resistance and collect feedback.';
+ if(hard||!completed)suggestion='Do not increase resistance. Consider fewer sets or lighter resistance if recovery or technique is poor. Stop painful exercises.';
+ else if(easy&&same){const p=loads[0];const increment=p.value*.025;const next=Math.round((p.value+increment)*100)/100;suggestion='Consider '+next+' '+p.unit+' (about 2.5% more), only if a suitable small increment is available. Keep '+last.sets.length+' sets at '+reps+' reps. Otherwise keep the weight and consider one extra rep on a set.';}
+ else if(easy)suggestion='Consider one extra rep on a set at current resistance; mixed or unrecognized weights prevent a reliable weight estimate. Keep '+last.sets.length+' sets.';
+ addRecord(panel,group.name+' · '+days.length+' training days\n'+suggestion);
+ }
+ if(!groups.size)addRecord(panel,'No workouts in this review window.');
+ container.append(panel);
+}
 
 </script>
 </body>
