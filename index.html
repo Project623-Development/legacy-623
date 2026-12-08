@@ -164,7 +164,7 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 <div class="subtitle">Your Body. Your Journey. Your Legacy.</div>
 </header>
 
-<section id="home">
+<section id="entrance">
 <div class="card">
 <h2>Welcome, Champion.</h2>
 <p>Every rep. Every step. Every day.</p>
@@ -184,6 +184,12 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 </select>
 </div>
 
+<div class="card"><h2>Where are you working out today?</h2><button class="menu" onclick="show('homeTraining')">🏠 Home Workout<small>Train at home</small></button><button class="menu" onclick="show('checkin')">💪 Gym Session<small>Begin your Daily Fitness Check-In</small></button></div>
+<button class="secondary" onclick="show('home')">My Dashboard — Resume Workout or View History</button>
+</section>
+<section id="homeTraining" class="hidden"><div class="card"><h2>Home Workouts</h2><p>🚧 Under Construction</p><p>Our dedicated home workout experience is being developed. Stay tuned!</p><button class="secondary" onclick="show('entrance')">Back to Welcome</button></div></section>
+<section id="home" class="hidden">
+<button class="secondary" onclick="show('entrance')">Change Workout Location</button>
 <button class="menu" onclick="show('checkin')">
 📋 Daily Check-In
 <small>Weight, sleep, energy and soreness</small>
@@ -421,7 +427,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.27
+Development Preview v0.2.28
 </footer>
 </main>
 <dialog id="compilationDialog" aria-labelledby="compilationTitle">
@@ -899,7 +905,7 @@ async function copyContext(){
  }
 }
 
-let currentPage='home';
+let currentPage='entrance';
 const catalog=[
  ['Dumbbell Bench Press','Push','Chest','Dumbbell_Bench_Press','dumbbell-bench-press','triceps shoulders'],
  ['Dumbbell Shoulder Press','Push','Shoulders','Dumbbell_Shoulder_Press','https://www.youtube.com/watch?v=0JfYxMRsUCQ','delts overhead press'],
