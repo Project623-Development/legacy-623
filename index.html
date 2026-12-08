@@ -415,7 +415,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.19
+Development Preview v0.2.20
 </footer>
 </main>
 <dialog id="compilationDialog" aria-labelledby="compilationTitle">
@@ -665,6 +665,35 @@ function renderWorkout(){
   const heading=document.createElement('div');
   heading.className='exercise-heading';
   heading.append(label);
+  const grip=makeButton('☰ Hold & drag',()=>{});
+  grip.type='button';grip.style.touchAction='none';grip.style.cursor='grab';grip.setAttribute('aria-label','Drag to reorder '+item.name);
+  heading.append(grip);
+  let drag=null;
+  grip.addEventListener('pointerdown',event=>{
+   if(!event.isPrimary||event.button!==0)return;
+   event.preventDefault();grip.setPointerCapture(event.pointerId);
+   drag={id:event.pointerId,target:i};row.style.outline='2px solid #e34b4b';grip.style.cursor='grabbing';
+  });
+  grip.addEventListener('pointermove',event=>{
+   if(!drag||event.pointerId!==drag.id)return;
+   const container=$('exerciseList');const rows=[...container.children];
+   const bounds=container.getBoundingClientRect();
+   const y=event.clientY;
+   if(y<80)window.scrollBy(0,-24);else if(y>window.innerHeight-80)window.scrollBy(0,24);
+   let target=rows.findIndex(el=>y<el.getBoundingClientRect().top+el.getBoundingClientRect().height/2);
+   if(target<0)target=rows.length-1;
+   drag.target=target;
+   rows.forEach((el,j)=>{el.style.boxShadow=j===target?'inset 0 3px #e34b4b':'';});
+  });
+  const finishDrag=(event,commit)=>{
+   if(!drag||event.pointerId!==drag.id)return;
+   const target=drag.target;drag=null;row.style.outline='';grip.style.cursor='grab';
+   [...$('exerciseList').children].forEach(el=>el.style.boxShadow='');
+   if(commit&&target!==i){const draft=getDraft();if(target>=0&&target<draft.length){const moved=draft.splice(i,1)[0];draft.splice(target,0,moved);if(save('draft_'+today(),draft))renderWorkout();}}
+  };
+  grip.addEventListener('pointerup',e=>finishDrag(e,true));
+  grip.addEventListener('pointercancel',e=>finishDrag(e,false));
+  grip.addEventListener('lostpointercapture',e=>finishDrag(e,false));
   row.append(heading);
   addExerciseGuides(heading,row,item);
   addBarWeight(row,item,i);
@@ -684,8 +713,21 @@ function renderWorkout(){
    });
    const completed=document.createElement('label');
    const tick=document.createElement('input'); tick.type='checkbox'; tick.checked=set.done??item.done;
-   tick.onchange=()=>{const draft=getDraft(); const ex=draft[i]; ex.setDetails[index].done=tick.checked; ex.done=ex.setDetails.every(x=>x.done??false); if(save('draft_'+today(),draft))renderWorkout();};
-   completed.append(tick,' Set completed'); setRow.append(completed); if(tick.checked)setRow.style.borderColor='#49b978'; row.append(setRow);
+   tick.onchange=()=>{const draft=getDraft(); const ex=draft[i]; ex.setDetails[index].done=tick.checked; ex.done=ex.setDetails.every(x=>x.done??ex.done); if(save('draft_'+today(),draft))renderWorkout();};
+   completed.append(tick,tick.checked?' ✓ Set completed':' Set completed'); setRow.append(completed);
+   if(tick.checked){setRow.style.borderColor='#49b978';setRow.style.background='rgba(73,185,120,.12)';}
+   if(index>=item.setDetails.length-2||set.feeling||set.feedback){
+    const feedback=document.createElement('div');
+    const question=document.createElement('label');question.textContent='How did that feel?';
+    const select=document.createElement('select');
+    for(const value of ['','Easy','Moderate','Challenging','Very hard']){const option=document.createElement('option');option.value=value;option.textContent=value||'Select (optional)';select.append(option);}
+    select.value=set.feeling||'';question.append(select);feedback.append(question);
+    const noteLabel=document.createElement('label');noteLabel.textContent='Please note your experience (optional)';
+    const note=document.createElement('textarea');note.rows=2;note.maxLength=1000;note.value=set.feedback||'';noteLabel.append(note);feedback.append(noteLabel);
+    const persist=(key,input)=>{const draft=getDraft();const current=draft[i]?.setDetails[index];if(!current)return;const old=current[key]||'';current[key]=input.value;if(!save('draft_'+today(),draft))input.value=old;};
+    select.onchange=()=>persist('feeling',select);note.onchange=()=>persist('feedback',note);setRow.append(feedback);
+   }
+   row.append(setRow);
   });
   const move=(delta)=>{const draft=getDraft(); const j=i+delta;if(j<0||j>=draft.length)return; [draft[i],draft[j]]=[draft[j],draft[i]];if(save('draft_'+today(),draft))renderWorkout();};
   const up=makeButton('↑ Move up',()=>move(-1));up.disabled=i===0;const down=makeButton('↓ Move down',()=>move(1));down.disabled=i===list.length-1;row.append(up,down);
@@ -694,7 +736,8 @@ function renderWorkout(){
    const exercise=updated[i];
    if(!exercise)return;
    const previous=exercise.setDetails[exercise.setDetails.length-1];
-   exercise.setDetails.push({reps:previous?.reps||12,load:previous?.load||''});
+   exercise.setDetails.forEach(set=>{set.done=set.done??exercise.done;});
+   exercise.setDetails.push({reps:previous?.reps||12,load:previous?.load||'',done:false});
    exercise.done=false;
    if(!save('draft_'+today(),updated))return;
    renderWorkout();
@@ -778,7 +821,7 @@ function openProgress(){
   workouts.append(posterButton);
   addRecord(workouts,x.date+'\n'+x.exercises.map(item=>{
    const sets=exerciseSets(item).map((set,index)=>
-    'Set '+(index+1)+' · '+(set.load||'Weight / resistance unspecified')+' · '+set.reps+' reps');
+    ((set.done??item.done)?'✓ ':'○ ')+'Set '+(index+1)+' · '+(set.load||'Weight / resistance unspecified')+' · '+set.reps+' reps'+(set.feeling?' · '+set.feeling:'')+(set.feedback?' · '+set.feedback:''));
    const heading=(item.done?'✓ ':'○ ')+item.name;
    return [heading,...(item.barWeight?['Bar weight: '+item.barWeight]:[]),...sets].join('\n');
   }).join('\n'));
