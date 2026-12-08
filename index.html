@@ -189,7 +189,7 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 <small>Weight, sleep, energy and soreness</small>
 </button>
 
-<button class="menu" onclick="show('workout')">
+<button class="menu" onclick="openTodayWorkout()">
 💪 Today's Workout
 <small>Start or resume today's saved workout</small>
 </button>
@@ -302,13 +302,15 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 
 <button type="submit">+ Add Exercise</button>
 </form>
-<button class="secondary" onclick="prebuildMode=false;show('planner')">Choose a Workout</button>
 <button onclick="finishWorkout()">Finish & Save Workout</button>
+<button class="secondary" type="button" onclick="openStartOver()">Start Over — Create Today's Workout</button>
 <p id="workoutStatus" class="success" role="status"></p>
 <button id="generateCompilation" type="button" hidden>Generate a quick compilation video using today's workout</button>
 </div>
 </section>
 
+<dialog id="todayGate"><div class="card"><h2 id="todayGateTitle">Ready to work out?</h2><p id="todayGateMessage"></p><div id="todayCompleted"></div><button type="button" id="gateCheck" onclick="document.getElementById('todayGate').close();show('checkin')">Complete Daily Check-In</button><button type="button" id="gateOwn" class="secondary" onclick="document.getElementById('todayGate').close();openTodayPlanner()">Develop Your Own Workout</button><button type="button" class="secondary" onclick="document.getElementById('todayGate').close()">Return to Home</button></div></dialog>
+<dialog id="startOverDialog"><div class="card"><h2>Start over?</h2><p id="startOverMessage"></p><button type="button" id="saveRestart" onclick="restartToday(true)">Save Progress &amp; Start Over</button><button type="button" class="secondary" id="discardRestart" onclick="restartToday(false)">Discard &amp; Start Over</button><button type="button" class="secondary" onclick="document.getElementById('startOverDialog').close()">Cancel — Keep My Workout</button></div></dialog>
 <section id="recording" class="hidden">
 <div class="card">
 <h2 id="recordTitle">Record an Exercise</h2>
@@ -419,7 +421,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.25
+Development Preview v0.2.26
 </footer>
 </main>
 <dialog id="compilationDialog" aria-labelledby="compilationTitle">
@@ -498,6 +500,37 @@ function today(){
  return new Date().toLocaleDateString();
 }
 
+function openTodayPlanner(){prebuildMode=false;show('planner');}
+function openTodayWorkout(){
+ activateScheduled();
+ if(getDraft().length){show('workout');return;}
+ const completed=read('workouts',[]).filter(x=>x.date===today());
+ const checked=read('checkins',[]).some(x=>x.date===today());
+ if(!completed.length&&checked){openTodayPlanner();return;}
+ $('todayGateTitle').textContent=completed.length?'Today’s accomplishments':'Ready to work out?';
+ $('todayGateMessage').textContent=completed.length?'You have saved '+completed.length+' workout(s) today. You can start another session.':'Please complete your Daily Check-In first to generate a workout based on your goals and recovery. Prefer to develop your own workout? You can do that too!';
+ $('gateCheck').hidden=checked;$('gateOwn').textContent=completed.length?'Start Another Workout':'Develop Your Own Workout';
+ const root=$('todayCompleted');root.replaceChildren();for(const workout of completed){const line=document.createElement('p');const sets=workout.exercises.reduce((n,e)=>n+exerciseSets(e).filter(x=>x.done??e.done).length,0);line.textContent=workout.exercises.length+' exercises · '+sets+' completed sets';root.append(line);}
+ $('todayGate').showModal();
+}
+function openStartOver(){
+ const list=getDraft();const hasProgress=list.some(e=>e.setDetails.some(x=>x.done??e.done));
+ $('saveRestart').hidden=!hasProgress;
+ $('discardRestart').textContent=hasProgress?'Discard & Start Over':'Start Over';
+ $('startOverMessage').textContent=hasProgress?'Save your completed sets before replacing this workout, or discard the current checklist. Previous history and videos will be kept.':'Replace your current checklist and create a new workout? Your daily check-in and previous history will be kept.';
+ $('startOverDialog').showModal();
+}
+function restartToday(keep){
+ const list=getDraft();
+ if(keep){
+ const exercises=list.map(e=>({...e,setDetails:e.setDetails.filter(x=>x.done??e.done).map(x=>({...x,done:true})),done:true})).filter(e=>e.setDetails.length);
+ if(exercises.length){const history=read('workouts',[]);history.unshift({id:crypto.randomUUID(),date:today(),exercises,goal:compilationContext().goal,partial:true});if(!save('workouts',history))return;}
+ }
+ if(!save('activated_'+localISO(),true))return;
+ if(!save('draft_'+today(),[]))return;
+ save('plan_'+today(),null);save('resume_'+today(),-1);save('activeSet_'+today(),{});expandedWorkoutIndex=-1;
+ $('startOverDialog').close();openTodayPlanner();
+}
 function show(id){
  if(currentPage===id) return;
  stopDictation();
