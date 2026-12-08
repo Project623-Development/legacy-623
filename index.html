@@ -116,6 +116,10 @@ footer{
 .record img{max-width:240px;display:block;margin-top:8px}
 .recording-bar{padding:12px;border-radius:8px;background:#a81425;font-weight:700}
 details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
+.set-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px 12px;border:1px solid #63323e;border-radius:8px;padding:10px;margin:10px 0;min-width:0}
+.set-row legend{font-weight:700;padding:0 4px}
+.set-row label{display:block;margin:0;min-width:0}
+.set-row input{width:100%;margin:4px 0 0}
 </style>
 </head>
 <body>
@@ -233,11 +237,7 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 <label for="sets">Sets</label>
 <input id="sets" type="number" min="1" max="100" value="3" required>
 
-<label for="reps">Reps</label>
-<input id="reps" type="number" min="1" max="500" value="12" required>
-
-<label for="load">Weight / resistance</label>
-<input id="load" placeholder="90 lbs" maxlength="60">
+<div id="newSetRows"></div>
 
 <button type="submit">+ Add Exercise</button>
 </form>
@@ -353,7 +353,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.0
+Development Preview v0.2.1
 </footer>
 </main>
 
@@ -423,23 +423,71 @@ $('checkForm').addEventListener('submit',e=>{
  }
 });
 
-function getDraft(){
- return read('draft_'+today(),[]);
+function exerciseSets(item){
+ if(Array.isArray(item.setDetails))return item.setDetails;
+ return Array.from({length:Math.min(100,Math.max(1,Math.trunc(Number(item.sets)||1)))},
+  ()=>({reps:item.reps??'',load:item.load??''}));
 }
+
+function getDraft(){
+ return read('draft_'+today(),[]).map(item=>({...item,setDetails:exerciseSets(item)}));
+}
+
+function createSetRow(set,index,onChange){
+ const row=document.createElement('fieldset');
+ row.className='set-row';
+ const legend=document.createElement('legend');
+ legend.textContent='Set '+(index+1);
+ row.append(legend);
+ for(const [key,title] of [['load','Weight / resistance'],['reps','Reps']]){
+  const label=document.createElement('label');
+  label.textContent=title;
+  const input=document.createElement('input');
+  input.name=key;
+  input.value=set[key];
+  if(key==='reps'){
+   input.type='number';
+   input.min=1;
+   input.max=500;
+   input.required=true;
+  }else{
+   input.placeholder='e.g. 90 lbs';
+   input.maxLength=60;
+  }
+  if(onChange)input.addEventListener('change',()=>onChange(key,input));
+  label.append(input);
+  row.append(label);
+ }
+ return row;
+}
+
+function renderNewSets(){
+ const count=$('sets');
+ const rows=$('newSetRows');
+ if(!count.checkValidity())return;
+ while(rows.children.length>Number(count.value))rows.lastElementChild.remove();
+ for(let i=rows.children.length;i<Number(count.value);i++){
+  rows.append(createSetRow({reps:12,load:''},i));
+ }
+}
+
+$('sets').addEventListener('input',renderNewSets);
+renderNewSets();
 
 $('exerciseForm').addEventListener('submit',e=>{
  e.preventDefault();
+ const name=$('exerciseName').value.trim();
+ if(!name)return;
+ const setDetails=Array.from($('newSetRows').children,row=>({
+  reps:Number(row.querySelector('[name="reps"]').value),
+  load:row.querySelector('[name="load"]').value.trim()
+ }));
  const list=getDraft();
- list.push({
-  name:$('exerciseName').value.trim(),
-  sets:$('sets').value,
-  reps:$('reps').value,
-  load:$('load').value,
-  done:false
- });
+ list.push({name,setDetails,done:false});
  if(save('draft_'+today(),list)){
   $('exerciseName').value='';
-  $('load').value='';
+  $('newSetRows').replaceChildren();
+  renderNewSets();
   $('workoutStatus').textContent='';
   renderWorkout();
  }
@@ -468,11 +516,25 @@ function renderWorkout(){
    renderWorkout();
   });
   const text=document.createElement('span');
-  text.textContent=item.name+' — '+item.sets+' × '+item.reps+
-   (item.load?' @ '+item.load:'');
+  text.textContent=item.name;
   if(item.done)text.style.textDecoration='line-through';
   label.append(check,text);
   row.append(label);
+  item.setDetails.forEach((set,index)=>{
+   row.append(createSetRow(set,index,(key,input)=>{
+    const updated=getDraft();
+    const current=updated[i]?.setDetails[index];
+    if(!current)return;
+    if(!input.checkValidity()){
+     input.reportValidity();
+     input.value=current[key];
+     return;
+    }
+    const previous=current[key];
+    current[key]=key==='reps'?Number(input.value):input.value.trim();
+    if(!save('draft_'+today(),updated))input.value=previous;
+   }));
+  });
   const remove=document.createElement('button');
   remove.className='secondary';
   remove.textContent='Remove';
@@ -543,10 +605,11 @@ function openProgress(){
  if(!sessions.length)addRecord(workouts,'No workouts saved yet.');
 
  sessions.forEach(x=>{
-  addRecord(workouts,x.date+'\n'+x.exercises.map(y=>
-   (y.done?'✓ ':'○ ')+y.name+' — '+y.sets+' × '+y.reps+
-   (y.load?' @ '+y.load:'')
-  ).join('\n'));
+  addRecord(workouts,x.date+'\n'+x.exercises.map(item=>{
+   const sets=exerciseSets(item).map((set,index)=>
+    'Set '+(index+1)+' · '+(set.load||'Weight / resistance unspecified')+' · '+set.reps+' reps');
+   return [(item.done?'✓ ':'○ ')+item.name,...sets].join('\n');
+  }).join('\n'));
  });
 }
 
@@ -610,7 +673,7 @@ function makePlan(choice,goal,goalType,check){
   recovery==='low' ? 'Reduced volume for today’s check-in. Use a light load and leave several reps in reserve.' :
   recovery==='unknown' ? 'Starting light without a check-in from today.' :
   'Use a controlled load and stop each set with a few good reps left.';
- return {label,description,exercises:primary.map(move=>({name:move.name,sets,reps,load:recovery==='normal'?'':'Light effort',done:false}))};
+ return {label,description,exercises:primary.map(move=>({name:move.name,setDetails:Array.from({length:sets},()=>({reps,load:recovery==='normal'?'':'Light effort'})),done:false}))};
 }
 
 function renderPlanner(){
@@ -981,4 +1044,5 @@ if(latest&&latest.date===today()){
 </script>
 </body>
 </html>
+
 
