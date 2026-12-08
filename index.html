@@ -378,7 +378,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.10
+Development Preview v0.2.11
 </footer>
 </main>
 
@@ -465,7 +465,7 @@ function createSetRow(set,index,onChange){
  const legend=document.createElement('legend');
  legend.textContent='Set '+(index+1);
  row.append(legend);
- for(const [key,title] of [['load','Weight / resistance'],['reps','Reps']]){
+ for(const [key,title] of [['load','Total Weight/Resistance'],['reps','Reps']]){
   const label=document.createElement('label');
   label.textContent=title;
   const input=document.createElement('input');
