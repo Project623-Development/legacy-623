@@ -285,7 +285,7 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 <p id="workoutCount"></p>
 <div id="exerciseList"></div>
 <details><summary>Import a workout plan (optional)</summary><p class="notice">Enter one exercise per line, for example: Dumbbell bench press: 15/12/10/8 or Cable fly: 3x12.</p><textarea id="importPlan" rows="6" placeholder="Exercise: reps/reps/reps"></textarea><button type="button" id="previewImport">Preview import</button><div id="importPreview"></div><button type="button" id="applyImport" hidden>Add to workout</button></details>
-<details><summary>Home Workout Mode</summary><label for="homeGear">Available equipment</label><select id="homeGear"><option value="body">Bodyweight only</option><option value="bag">Backpack or water bottles</option><option value="band">Resistance band</option></select><button type="button" id="homePlan">Build home workout</button><p class="notice">Use stable equipment and a comfortable resistance.</p></details>
+<details><summary>Home Workout Mode</summary><label for="homeGear">Available equipment</label><select id="homeGear"><option value="body">Bodyweight only</option><option value="bag">Backpack or water bottles</option><option value="cans">Sealed canned foods</option><option value="cookware">Empty pots and pans</option><option value="band">Resistance band</option></select><button type="button" id="homePlan">Build home workout</button><p class="notice">Use sealed cans and cool, empty cookware with secure handles. Avoid glass, sharp edges, loose lids and overhead swings. Choose a comfortable resistance.</p></details>
 <h3>Add an Exercise</h3>
 <form id="exerciseForm">
 <label for="exerciseName">Exercise</label>
@@ -415,7 +415,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.18
+Development Preview v0.2.19
 </footer>
 </main>
 <dialog id="compilationDialog" aria-labelledby="compilationTitle">
@@ -1969,7 +1969,7 @@ $('previewImport').onclick=()=>{
 };
 $('importPlan').oninput=()=>{$('applyImport').hidden=true;importedPlan=[];};
 $('applyImport').onclick=()=>{if(importedPlan.length&&save('draft_'+today(),[...getDraft(),...importedPlan])){importedPlan=[];$('importPlan').value='';$('importPreview').textContent='Imported. Edit weights and reps below.';$('applyImport').hidden=true;renderWorkout();}};
-$('homePlan').onclick=()=>{const gear=$('homeGear').value;const names=gear==='bag'?['Backpack squat','Backpack row','Water bottle lateral raise','Glute bridge']:gear==='band'?['Band squat','Band row','Band chest press','Glute bridge']:['Bodyweight squat','Wall or floor push-up','Glute bridge','Bird dog'];const items=names.map(name=>({name,done:false,setDetails:Array.from({length:2},()=>({reps:10,load:gear==='body'?'Bodyweight':'Light resistance',done:false}))}));if(confirm('Add home exercises to your current checklist?')&&save('draft_'+today(),[...getDraft(),...items]))renderWorkout();};
+$('homePlan').onclick=()=>{const gear=$('homeGear').value;const names=gear==='bag'?['Backpack squat','Backpack row','Water bottle lateral raise','Glute bridge']:gear==='cans'?['Can biceps curl','Can lateral raise','Can front raise','Bodyweight squat']:gear==='cookware'?['Two-hand pot squat','Two-hand pot curl','Supported pan row','Glute bridge']:gear==='band'?['Band squat','Band row','Band chest press','Glute bridge']:['Bodyweight squat','Wall or floor push-up','Glute bridge','Bird dog'];const items=names.map(name=>({name,done:false,setDetails:Array.from({length:2},()=>({reps:10,load:gear==='body'?'Bodyweight':'Light resistance',done:false}))}));if(confirm('Add home exercises to your current checklist?')&&save('draft_'+today(),[...getDraft(),...items]))renderWorkout();};
 
 
 let victoryWorkout,victoryBlob,victoryURL,victoryFollowup=false,victoryRevision=0;
