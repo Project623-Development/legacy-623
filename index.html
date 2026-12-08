@@ -14,6 +14,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LEGACY 623">
 <style>
+:root{color-scheme:dark;--accent:#b51030;--accent-deep:#72091c;--accent-text:#ff536c;--accent-line:#ed3454;--accent-border:#742033;--accent-surface:#1c1115;--accent-dock:#100609}
+:root[data-theme="blue"]{--accent:#143b99;--accent-deep:#102550;--accent-text:#65a5ff;--accent-line:#4588ee;--accent-border:#2b4d7e;--accent-surface:#101b2d;--accent-dock:#080d17}
+:root[data-theme="pink"]{--accent:#8c205a;--accent-deep:#55123a;--accent-text:#ff8fc8;--accent-line:#e65aa0;--accent-border:#74304f;--accent-surface:#281321;--accent-dock:#160a12}
+:root[data-theme="purple"]{--accent:#602a9c;--accent-deep:#381b61;--accent-text:#cba4ff;--accent-line:#9e6be1;--accent-border:#583477;--accent-surface:#211530;--accent-dock:#100a19}
+:root[data-theme="green"]{--accent:#135c31;--accent-deep:#0c3720;--accent-text:#7de6a5;--accent-line:#3bab68;--accent-border:#315b40;--accent-surface:#112219;--accent-dock:#08130d}
+:root[data-theme="orange"]{--accent:#893309;--accent-deep:#4c1b05;--accent-text:#ffad78;--accent-line:#f17c37;--accent-border:#754320;--accent-surface:#25170e;--accent-dock:#170e08}
+:root[data-theme="yellow"]{--accent:#685008;--accent-deep:#3e3006;--accent-text:#ffe28a;--accent-line:#d1a629;--accent-border:#665323;--accent-surface:#251e0e;--accent-dock:#161206}
+
 *{box-sizing:border-box}
 body{
  margin:0;
@@ -25,14 +33,14 @@ body{
 main{max-width:600px;margin:auto}
 header{text-align:center;padding:20px 0}
 .logo{width:150px;max-width:100%;border-radius:24px}
-.emblem{font-size:64px;color:#ddd;text-shadow:0 0 20px #b51030}
+.emblem{font-size:64px;color:#ddd;text-shadow:0 0 20px var(--accent)}
 h1{font-size:34px;letter-spacing:3px;margin:8px 0;color:#eee}
-h2{color:#ff536c}
+h2{color:var(--accent-text)}
 .subtitle{color:#bbb;font-size:13px}
 .version{color:#999;font-size:12px}
 .card{
- background:linear-gradient(135deg,#1c1115,#101010);
- border:1px solid #742033;
+ background:linear-gradient(135deg,var(--accent-surface),#101010);
+ border:1px solid var(--accent-border);
  border-radius:16px;
  padding:18px;
  margin:12px 0;
@@ -40,8 +48,8 @@ h2{color:#ff536c}
 button,a.button{
  display:block;
  width:100%;
- background:linear-gradient(135deg,#b51030,#72091c);
- border:1px solid #ed3454;
+ background:linear-gradient(135deg,var(--accent),var(--accent-deep));
+ border:1px solid var(--accent-line);
  border-radius:12px;
  color:white;
  padding:15px;
@@ -54,7 +62,7 @@ button,a.button{
 }
 .menu{
  text-align:left;
- background:#171114;
+ background:var(--accent-surface);
  padding:19px;
 }
 .menu small{
@@ -88,8 +96,8 @@ footer{
  bottom:0;
  left:0;
  right:0;
- background:#100609;
- border-top:1px solid #b51030;
+ background:var(--accent-dock);
+ border-top:1px solid var(--accent);
  padding:8px 16px calc(8px + env(safe-area-inset-bottom));
  display:flex;
  gap:10px;
@@ -104,7 +112,7 @@ footer{
  width:22px;
  height:22px;
  margin:0 10px 0 0;
- accent-color:#b51030;
+ accent-color:var(--accent);
 }
 .exercise label{display:flex;align-items:center}
 .notice{color:#bbb;font-size:13px;line-height:1.6}
@@ -116,17 +124,17 @@ footer{
 .record img{max-width:240px;display:block;margin-top:8px}
 .recording-bar{padding:12px;border-radius:8px;background:#a81425;font-weight:700}
 details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
-.set-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px 12px;border:1px solid #63323e;border-radius:8px;padding:10px;margin:10px 0;min-width:0}
+.set-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px 12px;border:1px solid var(--accent-border);border-radius:8px;padding:10px;margin:10px 0;min-width:0}
 .set-row legend{font-weight:700;padding:0 4px}
 .set-row label{display:block;margin:0;min-width:0}
 .set-row input{width:100%;margin:4px 0 0}
 .goal-heading{font-size:1.65rem;font-weight:750;margin:0 0 12px}
 .goal-heading label{font-size:inherit;font-weight:inherit;color:inherit}
 .workout-question{font-size:1.2rem;margin:18px 0 10px}
-.body-picker{border:1px solid #742033;border-radius:10px;margin:14px 0 0;padding:12px;min-width:0}
+.body-picker{border:1px solid var(--accent-border);border-radius:10px;margin:14px 0 0;padding:12px;min-width:0}
 .body-picker legend{padding:0 6px;font-weight:700}
-.body-parts label{display:flex;align-items:center;gap:8px;padding:8px;background:#23161b;border-radius:8px;margin:0}
-.body-parts input{width:20px;height:20px;margin:0;accent-color:#b51030}
+.body-parts label{display:flex;align-items:center;gap:8px;padding:8px;background:var(--accent-surface);border-radius:8px;margin:0}
+.body-parts input{width:20px;height:20px;margin:0;accent-color:var(--accent)}
 .bar-weight{display:block;margin:12px 0}
 .bar-weight input{margin:4px 0 0}
 .exercise-heading,.exercise-guides{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
@@ -137,11 +145,13 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 .voice-controls .voice-button{width:auto;margin:0;padding:7px 10px;font-size:13px}
 .voice-status{font-size:13px;color:#ddd}
 .voice-listening{background:#a81425;color:white;padding:4px 8px;border-radius:6px}
-#compilationDialog{width:min(92vw,520px);max-height:90vh;overflow:auto;background:#191216;color:#fff;border:1px solid #742033;border-radius:14px;padding:18px}
+#compilationDialog{width:min(92vw,520px);max-height:90vh;overflow:auto;background:var(--accent-surface);color:#fff;border:1px solid var(--accent-border);border-radius:14px;padding:18px}
 #compilationDialog::backdrop{background:rgba(0,0,0,.7)}
-.soundtrack-options{border:1px solid #742033;border-radius:8px;margin:12px 0;padding:12px}
+.soundtrack-options{border:1px solid var(--accent-border);border-radius:8px;margin:12px 0;padding:12px}
 .soundtrack-options label{display:flex;align-items:center;gap:8px;margin:8px 0}
-.soundtrack-options input{width:auto;margin:0;accent-color:#b51030}
+.soundtrack-options input{width:auto;margin:0;accent-color:var(--accent)}
+.theme-picker label{font-weight:700}
+.theme-picker select{margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -159,6 +169,19 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 <h2>Welcome, Champion.</h2>
 <p>Every rep. Every step. Every day.</p>
 <p>Build your legacy.</p>
+</div>
+
+<div class="card theme-picker">
+<label for="colorTheme">Color Theme</label>
+<select id="colorTheme">
+<option value="red">Red &amp; Black</option>
+<option value="blue">Blue &amp; Black</option>
+<option value="pink">Pink &amp; Black</option>
+<option value="purple">Purple &amp; Black</option>
+<option value="green">Green &amp; Black</option>
+<option value="orange">Orange &amp; Black</option>
+<option value="yellow">Yellow &amp; Black</option>
+</select>
 </div>
 
 <button class="menu" onclick="show('checkin')">
@@ -390,7 +413,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.14
+Development Preview v0.2.15
 </footer>
 </main>
 <dialog id="compilationDialog" aria-labelledby="compilationTitle">
@@ -447,6 +470,22 @@ function save(key,value){
   return false;
  }
 }
+
+const themeSelect=$('colorTheme');
+function applyColorTheme(theme){
+ const valid=Array.from(themeSelect.options).some(option=>option.value===theme);
+ const selected=valid?theme:'red';
+ document.documentElement.dataset.theme=selected;
+ themeSelect.value=selected;
+ const chrome=document.querySelector('meta[name="theme-color"]');
+ chrome.content=getComputedStyle(document.documentElement).getPropertyValue('--accent-dock').trim();
+}
+applyColorTheme(read('colorTheme','red'));
+themeSelect.addEventListener('change',()=>{
+ const theme=themeSelect.value;
+ applyColorTheme(theme);
+ save('colorTheme',theme);
+});
 
 function today(){
  return new Date().toLocaleDateString();
