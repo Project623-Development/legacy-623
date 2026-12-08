@@ -371,7 +371,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.6
+Development Preview v0.2.7
 </footer>
 </main>
 
@@ -569,7 +569,6 @@ function renderWorkout(){
   if(item.done)text.style.textDecoration='line-through';
   label.append(check,text);
   row.append(label);
-  addExerciseGuides(row,item);
   addBarWeight(row,item,i);
   item.setDetails.forEach((set,index)=>{
    row.append(createSetRow(set,index,(key,input)=>{
@@ -608,6 +607,7 @@ function renderWorkout(){
    save('draft_'+today(),updated);
    renderWorkout();
   };
+  addExerciseGuides(row,item);
   row.append(makeButton('Record '+item.name,()=>openRecorder(item.name)));
   row.append(remove);
   $('exerciseList').append(row);
@@ -869,7 +869,7 @@ function addExerciseGuides(row,item){
  guide.className='button secondary';
  guide.target='_blank';
  guide.rel='noopener noreferrer';
- guide.textContent=move?'Watch Demo':'Find Demo';
+ guide.textContent=move?'Watch Exercise Demo':'Find Exercise Demo';
  guide.href=move?(move.video.startsWith('https://')?move.video:'https://musclewiki.com/exercise/'+move.video) :
   'https://www.youtube.com/results?search_query='+encodeURIComponent(item.name+' exercise form demonstration');
  actions.append(guide);
