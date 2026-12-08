@@ -133,6 +133,10 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 .exercise-heading{margin:10px 0}
 .exercise-heading label{margin:0}
 .exercise-guides button,.exercise-guides a.button{width:auto;margin:0;padding:9px 12px;font-size:14px;text-align:center}
+.voice-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 10px}
+.voice-controls .voice-button{width:auto;margin:0;padding:7px 10px;font-size:13px}
+.voice-status{font-size:13px;color:#ddd}
+.voice-listening{background:#a81425;color:white;padding:4px 8px;border-radius:6px}
 </style>
 </head>
 <body>
@@ -373,7 +377,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.8
+Development Preview v0.2.9
 </footer>
 </main>
 
@@ -407,6 +411,7 @@ function today(){
 
 function show(id){
  if(currentPage===id) return;
+ stopDictation();
  if(currentPage==='recording') closeRecorder();
  if(currentPage==='media'||currentPage==='progress') clearMediaUrls();
  currentPage=id;
@@ -1183,6 +1188,172 @@ if(latest&&latest.date===today()){
   $(id).value=latest[id]??'';
  });
 }
+let activeDictation;
+const voiceFields='textarea,select,input:not([type]),input[type="text"],input[type="number"],input[type="search"]';
+const voiceButtons=new WeakSet();
+
+function spokenNumber(transcript){
+ const phrase=transcript.toLowerCase().replace(/,/g,'').trim();
+ const digits=phrase.match(/(?:^|\s)(\d+(?:\.\d+)?)(?=\s|$)/);
+ const units=['zero','one','two','three','four','five','six','seven','eight','nine',
+  'ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+ const tens=['twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+ const [whole,fraction]=phrase.replace(/-/g,' ').split(/\s+(?:point|dot)\s+/,2);
+ if(digits&&!fraction)return Number(digits[1]);
+ let total=0, group=0, found=false;
+ for(const word of whole.split(/\s+/)){
+  if(word==='and')continue;
+  if(/^\d+$/.test(word)){group+=Number(word);found=true;}
+  else if(units.includes(word)){group+=units.indexOf(word);found=true;}
+  else if(tens.includes(word)){group+=(tens.indexOf(word)+2)*10;found=true;}
+  else if(word==='hundred'&&found)group*=100;
+  else if(word==='thousand'&&found){total+=group*1000;group=0;}
+  else if(found)break;
+ }
+ if(!found)return NaN;
+ if(!fraction)return total+group;
+ let decimal='';
+ for(const word of fraction.split(/\s+/)){
+  if(/^\d+$/.test(word))decimal+=word;
+  else if(units.indexOf(word)>=0&&units.indexOf(word)<10)decimal+=units.indexOf(word);
+  else break;
+ }
+ return decimal?Number((total+group)+'.'+decimal):NaN;
+}
+
+function applyDictation(field,transcript){
+ const text=transcript.trim().replace(/[.!?]$/,'');
+ let value=text;
+ if(field.tagName==='SELECT'){
+  const normalize=str=>str.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const spoken=normalize(text);
+  const options=Array.from(field.options).filter(option=>!option.disabled).filter(option=>
+   spoken&&(normalize(option.label)===spoken||normalize(option.value)===spoken||
+    normalize(option.label).startsWith(spoken+' ')));
+  if(options.length!==1)return 'Say one of the options shown in this list.';
+  value=options[0].value;
+ }else if(field.type==='number'){
+  const number=spokenNumber(text);
+  if(!Number.isFinite(number))return 'Say a number, for example four or six point five.';
+  value=String(number);
+ }else if(field.maxLength>0){
+  value=value.slice(0,field.maxLength);
+ }
+ const previous=field.value;
+ field.value=value;
+ if(!field.checkValidity()){
+  const message=field.validationMessage;
+  field.value=previous;
+  return message;
+ }
+ field.dispatchEvent(new Event('input',{bubbles:true}));
+ field.dispatchEvent(new Event('change',{bubbles:true}));
+ return '';
+}
+
+function stopDictation(){
+ const session=activeDictation;
+ if(!session)return;
+ activeDictation=null;
+ session.button.setAttribute('aria-pressed','false');
+ session.button.textContent='🎙 Dictate';
+ session.status.textContent='';
+ session.status.classList.remove('voice-listening');
+ session.recognition.abort();
+}
+
+function dictate(field,button,status,label){
+ if(activeDictation?.field===field){
+  if(activeDictation.listening){
+   activeDictation.listening=false;
+   activeDictation.recognition.stop();
+   button.textContent='Finishing…';
+  }else stopDictation();
+  return;
+ }
+ stopDictation();
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Recognition){
+  field.focus();
+  status.textContent='Use your keyboard’s dictation microphone if available.';
+  return;
+ }
+ const recognition=new Recognition();
+ recognition.lang=document.documentElement.lang||'en-US';
+ recognition.interimResults=false;
+ const session={field,button,status,recognition};
+ activeDictation=session;
+ button.setAttribute('aria-pressed','true');
+ button.textContent='Cancel';
+ status.textContent='Starting microphone…';
+ recognition.onaudiostart=()=>{
+  if(activeDictation===session){
+   session.listening=true;
+   button.textContent='Finish dictation';
+   status.textContent='● Listening for '+label+'…';
+   status.classList.add('voice-listening');
+  }
+ };
+ recognition.onresult=event=>{
+  if(activeDictation!==session||!field.isConnected)return;
+  status.textContent=applyDictation(field,event.results[0][0].transcript)||'Dictation added.';
+ };
+ recognition.onerror=()=>{
+  if(activeDictation===session)status.textContent='Dictation unavailable. Check microphone permissions or use your keyboard.';
+ };
+ recognition.onend=()=>{
+  if(activeDictation!==session)return;
+  activeDictation=null;
+  status.classList.remove('voice-listening');
+  button.setAttribute('aria-pressed','false');
+  button.textContent='🎙 Dictate';
+  if(status.textContent==='Starting microphone…'||status.textContent.startsWith('● Listening')){
+   status.textContent='No speech captured. Try again.';
+  }
+ };
+ try{recognition.start();}
+ catch{
+  activeDictation=null;
+  button.setAttribute('aria-pressed','false');
+  button.textContent='🎙 Dictate';
+  status.textContent='Could not start dictation.';
+ }
+}
+
+function addVoiceButtons(){
+ for(const field of document.querySelectorAll(voiceFields)){
+  if(voiceButtons.has(field))continue;
+  voiceButtons.add(field);
+  const label=field.labels?.[0]?.textContent.trim()||field.name||'this field';
+  const implicitLabel=field.closest('label');
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='voice-button secondary';
+  button.textContent='🎙 Dictate';
+  button.setAttribute('aria-label','Dictate '+label);
+  button.setAttribute('aria-pressed','false');
+  const status=document.createElement('span');
+  status.className='voice-status';
+  status.setAttribute('role','status');
+  button.onclick=()=>dictate(field,button,status,label);
+  const controls=document.createElement('div');
+  controls.className='voice-controls';
+  controls.append(button,status);
+  if(implicitLabel){
+   const wrapper=document.createElement('div');
+   implicitLabel.before(wrapper);
+   wrapper.append(implicitLabel,controls);
+  }else field.after(controls);
+ }
+}
+
+addVoiceButtons();
+new MutationObserver(()=>{
+ if(activeDictation&&!activeDictation.field.isConnected)stopDictation();
+ addVoiceButtons();
+}).observe(document.querySelector('main'),{childList:true,subtree:true});
+window.addEventListener('pagehide',stopDictation);
+
 </script>
 </body>
 </html>
