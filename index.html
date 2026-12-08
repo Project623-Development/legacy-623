@@ -152,7 +152,7 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 .soundtrack-options input{width:auto;margin:0;accent-color:var(--accent)}
 .theme-picker label{font-weight:700}
 .theme-picker select{margin-bottom:4px}
-</style>
+.workout-toggle{flex:1;min-width:0;text-align:left;white-space:normal;min-height:44px;margin:0;padding:8px 10px;font-size:14px}.workout-grip{flex:0 0 44px;width:44px;min-height:44px;margin:0;padding:6px}#exerciseList .exercise{padding:6px;margin-bottom:6px}#exerciseList .exercise-heading{display:flex;align-items:center;gap:6px}.workout-complete{border-color:#49b978!important;color:#49b978!important}.workout-details{padding:8px 2px}.workout-details[hidden]{display:none!important}</style>
 </head>
 <body>
 <main>
@@ -415,7 +415,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.22
+Development Preview v0.2.23
 </footer>
 </main>
 <dialog id="compilationDialog" aria-labelledby="compilationTitle">
@@ -498,7 +498,7 @@ function show(id){
  if(currentPage===id) return;
  stopDictation();
  if(currentPage==='recording') closeRecorder();
- if(currentPage==='workout')clearCompilation();
+ if(currentPage==='workout'){clearCompilation();expandedWorkoutIndex=-1;}
  if(currentPage==='media'||currentPage==='progress') clearMediaUrls();
  currentPage=id;
  document.querySelectorAll('main section').forEach(s=>{
@@ -635,7 +635,9 @@ function addBarWeight(row,item,index){
  }
 }
 
+let expandedWorkoutIndex=-1, expandedWorkoutDate='';
 function renderWorkout(){
+ if(expandedWorkoutDate!==today()){expandedWorkoutDate=today();expandedWorkoutIndex=-1;}
  const list=getDraft();
  $('workoutDate').textContent=today();
  const plan=read('plan_'+today(),null);
@@ -664,8 +666,9 @@ function renderWorkout(){
   label.append(check,text);
   const heading=document.createElement('div');
   heading.className='exercise-heading';
-  heading.append(label);
-  const grip=makeButton('☰ Hold & drag',()=>{});
+  const toggle=makeButton((item.done?'✓ ':'')+item.name+' · '+item.setDetails.filter(x=>x.done??item.done).length+'/'+item.setDetails.length+' sets '+(expandedWorkoutIndex===i?'▴':'▾'),()=>{expandedWorkoutIndex=expandedWorkoutIndex===i?-1:i;renderWorkout();});
+ toggle.className='workout-toggle'+(item.done?' workout-complete':'');toggle.setAttribute('aria-expanded',String(expandedWorkoutIndex===i));toggle.setAttribute('aria-controls','workout-details-'+i);heading.append(toggle);
+  const grip=makeButton('☰',()=>{});grip.classList.add('workout-grip');
   grip.type='button';grip.style.touchAction='none';grip.style.cursor='grab';grip.setAttribute('aria-label','Drag to reorder '+item.name);
   heading.append(grip);
   let drag=null;
@@ -689,14 +692,18 @@ function renderWorkout(){
    if(!drag||event.pointerId!==drag.id)return;
    const target=drag.target;drag=null;row.style.outline='';grip.style.cursor='grab';
    [...$('exerciseList').children].forEach(el=>el.style.boxShadow='');
-   if(commit&&target!==i){const draft=getDraft();if(target>=0&&target<draft.length){const moved=draft.splice(i,1)[0];draft.splice(target,0,moved);if(save('draft_'+today(),draft))renderWorkout();}}
+   if(commit&&target!==i){const draft=getDraft();if(target>=0&&target<draft.length){const moved=draft.splice(i,1)[0];draft.splice(target,0,moved);if(save('draft_'+today(),draft)){expandedWorkoutIndex=-1;renderWorkout();}}}
   };
   grip.addEventListener('pointerup',e=>finishDrag(e,true));
   grip.addEventListener('pointercancel',e=>finishDrag(e,false));
   grip.addEventListener('lostpointercapture',e=>finishDrag(e,false));
   row.append(heading);
-  addExerciseGuides(heading,row,item);
-  addBarWeight(row,item,i);
+  const details=document.createElement('div');details.id='workout-details-'+i;details.className='workout-details';details.hidden=expandedWorkoutIndex!==i;
+  row.append(details);
+  if(details.hidden){$('exerciseList').append(row);return;}
+  const guides=document.createElement('div');details.append(label,guides);
+  addExerciseGuides(guides,details,item);
+  addBarWeight(details,item,i);
   item.setDetails.forEach((set,index)=>{
    const setRow=createSetRow(set,index,(key,input)=>{
     const updated=getDraft();
@@ -727,10 +734,10 @@ function renderWorkout(){
     const persist=(key,input)=>{const draft=getDraft();const current=draft[i]?.setDetails[index];if(!current)return;const old=current[key]||'';current[key]=input.value;if(!save('draft_'+today(),draft))input.value=old;};
     select.onchange=()=>persist('feeling',select);note.onchange=()=>persist('feedback',note);setRow.append(feedback);
    }
-   row.append(setRow);
+   details.append(setRow);
   });
-  const move=(delta)=>{const draft=getDraft(); const j=i+delta;if(j<0||j>=draft.length)return; [draft[i],draft[j]]=[draft[j],draft[i]];if(save('draft_'+today(),draft))renderWorkout();};
-  const up=makeButton('↑ Move up',()=>move(-1));up.disabled=i===0;const down=makeButton('↓ Move down',()=>move(1));down.disabled=i===list.length-1;row.append(up,down);
+  const move=(delta)=>{const draft=getDraft(); const j=i+delta;if(j<0||j>=draft.length)return; [draft[i],draft[j]]=[draft[j],draft[i]];if(save('draft_'+today(),draft)){expandedWorkoutIndex=j;renderWorkout();}};
+  const up=makeButton('↑ Move up',()=>move(-1));up.disabled=i===0;const down=makeButton('↓ Move down',()=>move(1));down.disabled=i===list.length-1;details.append(up,down);
   const addSet=makeButton('+ Add Set',()=>{
    const updated=getDraft();
    const exercise=updated[i];
@@ -741,21 +748,21 @@ function renderWorkout(){
    exercise.done=false;
    if(!save('draft_'+today(),updated))return;
    renderWorkout();
-   $('exerciseList').children[i].querySelector('.set-row:last-of-type [name="load"]').focus();
+   $('exerciseList').children[i].querySelectorAll('.set-row [name="load"]')[exercise.setDetails.length-1]?.focus();
   });
   addSet.setAttribute('aria-label','Add set to '+item.name);
-  row.append(addSet);
+  details.append(addSet);
   const remove=document.createElement('button');
   remove.className='secondary';
   remove.textContent='Remove';
   remove.onclick=()=>{
    const updated=getDraft();
+   if(!confirm('Remove this exercise and its entered sets?'))return;
    updated.splice(i,1);
-   save('draft_'+today(),updated);
-   renderWorkout();
+   if(save('draft_'+today(),updated)){expandedWorkoutIndex=-1;renderWorkout();}
   };
-  row.append(makeButton('Record '+item.name,()=>openRecorder(item.name)));
-  row.append(remove);
+  details.append(makeButton('Record '+item.name,()=>openRecorder(item.name)),remove);
+  details.append(makeButton(i===list.length-1?'Collapse exercise':'Next exercise',()=>{expandedWorkoutIndex=i===list.length-1?-1:i+1;renderWorkout();if(expandedWorkoutIndex>=0)$('exerciseList').children[expandedWorkoutIndex]?.scrollIntoView({block:'nearest'});}));
   $('exerciseList').append(row);
  });
  void refreshCompilation();
@@ -2068,7 +2075,7 @@ function renderStrengthReview(container){
  }
  if(!groups.size)addRecord(panel,'No workouts in this review window.');
  const muscles=new Map();let unknown=0;
- for(const w of eligible)for(const ex of w.exercises||[]){const n=exerciseSets(ex).filter(x=>x.done??ex.done).length;if(!n)continue;const entry=catalog.find(c=>c[0].toLowerCase()===ex.name.trim().toLowerCase());if(entry)muscles.set(entry[2],(muscles.get(entry[2])||0)+n);else unknown+=n;}
+ for(const w of eligible)for(const ex of w.exercises||[]){const n=exerciseSets(ex).filter(x=>x.done??ex.done).length;if(!n)continue;const entry=catalog.find(c=>c.name.toLowerCase()===ex.name.trim().toLowerCase());if(entry)muscles.set(entry.part,(muscles.get(entry.part)||0)+n);else unknown+=n;}
  addRecord(panel,'Muscle-group coverage · completed sets (primary catalog group only)\n'+['Chest','Shoulders','Triceps','Back','Biceps','Forearms','Legs','Core'].map(m=>m+': '+(muscles.get(m)||0)).join('\n')+'\nUnclassified sets: '+unknown+'\nZero or low recorded coverage may merit review; this is not proof of undertraining.');
  const records=new Map();
  for(const w of dated)for(const ex of w.exercises||[]){const k=ex.name.trim().toLowerCase();for(const set of exerciseSets(ex)){if(!(set.done??ex.done))continue;const load=parseLoad(set.load);if(!load||load.value<=0||!Number.isFinite(Number(set.reps)))continue;const id=k+'|'+load.unit;const r=records.get(id)||{name:ex.name,unit:load.unit,weight:0,reps:0,volume:0};if(load.value>r.weight||(load.value===r.weight&&Number(set.reps)>r.reps)){r.weight=load.value;r.reps=Number(set.reps);}r.volume=Math.max(r.volume,load.value*Number(set.reps));records.set(id,r);}}
