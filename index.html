@@ -284,6 +284,8 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 <h3>Workout Checklist</h3>
 <p id="workoutCount"></p>
 <div id="exerciseList"></div>
+<details><summary>Import a workout plan (optional)</summary><p class="notice">Enter one exercise per line, for example: Dumbbell bench press: 15/12/10/8 or Cable fly: 3x12.</p><textarea id="importPlan" rows="6" placeholder="Exercise: reps/reps/reps"></textarea><button type="button" id="previewImport">Preview import</button><div id="importPreview"></div><button type="button" id="applyImport" hidden>Add to workout</button></details>
+<details><summary>Home Workout Mode</summary><label for="homeGear">Available equipment</label><select id="homeGear"><option value="body">Bodyweight only</option><option value="bag">Backpack or water bottles</option><option value="band">Resistance band</option></select><button type="button" id="homePlan">Build home workout</button><p class="notice">Use stable equipment and a comfortable resistance.</p></details>
 <h3>Add an Exercise</h3>
 <form id="exerciseForm">
 <label for="exerciseName">Exercise</label>
@@ -413,7 +415,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.16
+Development Preview v0.2.17
 </footer>
 </main>
 <dialog id="compilationDialog" aria-labelledby="compilationTitle">
@@ -1950,6 +1952,21 @@ $('buildCompilation').onclick=async()=>{
   }
  }
 };
+
+
+let importedPlan=[];
+$('previewImport').onclick=()=>{
+ const lines=$('importPlan').value.trim().split(/\n/).filter(x=>x.trim()); const invalid=[]; importedPlan=[];
+ for(const line of lines){const m=line.trim().match(/^(.{1,100}?)\s*:\s*(?:(\d+)\s*[x×]\s*(\d+)|(\d+(?:\s*\/\s*\d+)*))\s*$/i);if(!m){invalid.push(line);continue;}
+ const n=Number(m[2]); const reps=m[4]?m[4].split('/').map(Number):n>=1&&n<=100?Array(n).fill(Number(m[3])):[];
+ if(!reps.length||reps.length>100||reps.some(r=>r<1||r>500)){invalid.push(line);continue;}
+ importedPlan.push({name:m[1].trim(),setDetails:reps.map(reps=>({reps,load:'',done:false})),done:false});}
+ $('importPreview').textContent=importedPlan.map(e=>e.name+': '+e.setDetails.map(x=>x.reps).join('/')).join('\n')+(invalid.length?'\nUnrecognized lines: '+invalid.join('; '):'');
+ $('importPreview').style.whiteSpace='pre-wrap';$('applyImport').hidden=!importedPlan.length||!!invalid.length;
+};
+$('importPlan').oninput=()=>{$('applyImport').hidden=true;importedPlan=[];};
+$('applyImport').onclick=()=>{if(importedPlan.length&&save('draft_'+today(),[...getDraft(),...importedPlan])){importedPlan=[];$('importPlan').value='';$('importPreview').textContent='Imported. Edit weights and reps below.';$('applyImport').hidden=true;renderWorkout();}};
+$('homePlan').onclick=()=>{const gear=$('homeGear').value;const names=gear==='bag'?['Backpack squat','Backpack row','Water bottle lateral raise','Glute bridge']:gear==='band'?['Band squat','Band row','Band chest press','Glute bridge']:['Bodyweight squat','Wall or floor push-up','Glute bridge','Bird dog'];const items=names.map(name=>({name,done:false,setDetails:Array.from({length:2},()=>({reps:10,load:gear==='body'?'Bodyweight':'Light resistance',done:false}))}));if(confirm('Add home exercises to your current checklist?')&&save('draft_'+today(),[...getDraft(),...items]))renderWorkout();};
 
 </script>
 </body>
