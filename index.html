@@ -243,7 +243,6 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 <h2>Today's Workout</h2>
 <p id="workoutDate"></p>
 <p id="planSummary" class="notice"></p>
-<button class="secondary" onclick="show('planner')">Choose a Workout</button>
 <form id="exerciseForm">
 <label for="exerciseName">Exercise</label>
 <input id="exerciseName" placeholder="Lat pulldown" required maxlength="100">
@@ -258,6 +257,7 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 <h3>Workout Checklist</h3>
 <p id="workoutCount"></p>
 <div id="exerciseList"></div>
+<button class="secondary" onclick="show('planner')">Choose a Workout</button>
 <button onclick="finishWorkout()">Finish & Save Workout</button>
 <p id="workoutStatus" class="success" role="status"></p>
 </div>
@@ -367,7 +367,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.2
+Development Preview v0.2.3
 </footer>
 </main>
 
@@ -549,6 +549,19 @@ function renderWorkout(){
     if(!save('draft_'+today(),updated))input.value=previous;
    }));
   });
+  const addSet=makeButton('+ Add Set',()=>{
+   const updated=getDraft();
+   const exercise=updated[i];
+   if(!exercise)return;
+   const previous=exercise.setDetails[exercise.setDetails.length-1];
+   exercise.setDetails.push({reps:previous?.reps||12,load:previous?.load||''});
+   exercise.done=false;
+   if(!save('draft_'+today(),updated))return;
+   renderWorkout();
+   $('exerciseList').children[i].querySelector('.set-row:last-of-type [name="load"]').focus();
+  });
+  addSet.setAttribute('aria-label','Add set to '+item.name);
+  row.append(addSet);
   const remove=document.createElement('button');
   remove.className='secondary';
   remove.textContent='Remove';
