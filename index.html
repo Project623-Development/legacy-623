@@ -129,6 +129,8 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 .body-parts input{width:20px;height:20px;margin:0;accent-color:#b51030}
 .bar-weight{display:block;margin:12px 0}
 .bar-weight input{margin:4px 0 0}
+.exercise-guides{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.exercise-guides button,.exercise-guides a.button{width:auto;margin:0;padding:9px 12px;font-size:14px;text-align:center}
 </style>
 </head>
 <body>
@@ -369,7 +371,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.5
+Development Preview v0.2.6
 </footer>
 </main>
 
@@ -567,6 +569,7 @@ function renderWorkout(){
   if(item.done)text.style.textDecoration='line-through';
   label.append(check,text);
   row.append(label);
+  addExerciseGuides(row,item);
   addBarWeight(row,item,i);
   item.setDetails.forEach((set,index)=>{
    row.append(createSetRow(set,index,(key,input)=>{
@@ -605,7 +608,7 @@ function renderWorkout(){
    save('draft_'+today(),updated);
    renderWorkout();
   };
-  addExerciseTools(row,item);
+  row.append(makeButton('Record '+item.name,()=>openRecorder(item.name)));
   row.append(remove);
   $('exerciseList').append(row);
  });
@@ -839,33 +842,39 @@ function makeButton(label,action){
  return button;
 }
 
-function addExerciseTools(row,item){
+function addExerciseGuides(row,item){
  const move=catalog.find(x=>x.name.toLowerCase()===item.name.toLowerCase());
- const details=document.createElement('details');
- const summary=document.createElement('summary');
- summary.textContent='How to do this exercise';
- details.append(summary);
+ const actions=document.createElement('div');
+ actions.className='exercise-guides';
+ const pictures=document.createElement('div');
  if(move){
-  const images=document.createElement('div');
-  images.className='media-grid';
+  pictures.className='media-grid';
+  pictures.hidden=true;
+  const toggle=makeButton('View Pictures',()=>{
+   pictures.hidden=!pictures.hidden;
+   toggle.textContent=pictures.hidden?'View Pictures':'Hide Pictures';
+   toggle.setAttribute('aria-expanded',String(!pictures.hidden));
+  });
+  toggle.setAttribute('aria-expanded','false');
+  actions.append(toggle);
   for(const [index,position] of ['starting','finishing'].entries()){
    const image=document.createElement('img');
    image.loading='lazy';
    image.alt=move.name+' · '+position+' position';
    image.src='https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/'+move.photo+'/'+index+'.jpg';
-   images.append(image);
+   pictures.append(image);
   }
-  details.append(images);
  }
  const guide=document.createElement('a');
  guide.className='button secondary';
  guide.target='_blank';
  guide.rel='noopener noreferrer';
- guide.textContent=move?'Watch video demonstration':'Find a video demonstration';
+ guide.textContent=move?'Watch Demo':'Find Demo';
  guide.href=move?(move.video.startsWith('https://')?move.video:'https://musclewiki.com/exercise/'+move.video) :
   'https://www.youtube.com/results?search_query='+encodeURIComponent(item.name+' exercise form demonstration');
- details.append(guide);
- row.append(details,makeButton('Record '+item.name,()=>openRecorder(item.name)));
+ actions.append(guide);
+ row.append(actions);
+ if(move)row.append(pictures);
 }
 
 function mediaRequest(mode,operation){
