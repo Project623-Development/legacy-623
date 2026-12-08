@@ -271,6 +271,11 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 <button class="secondary" onclick="show('planner')">Choose a Workout</button>
 <button onclick="finishWorkout()">Finish & Save Workout</button>
 <p id="workoutStatus" class="success" role="status"></p>
+<button id="generateCompilation" type="button" hidden>Generate a quick compilation video using today's workout</button>
+<button id="cancelCompilation" class="secondary" type="button" hidden>Cancel compilation</button>
+<p id="compilationStatus" role="status"></p>
+<video id="compilationPreview" controls playsinline hidden></video>
+<button id="exportCompilation" class="secondary" type="button" hidden>Save Compilation to Device</button>
 </div>
 </section>
 
@@ -298,6 +303,11 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 <select id="videoSort"><option value="date">Date · newest first</option><option value="name">Exercise name</option></select>
 <p id="mediaStatus" role="status"></p>
 <div id="savedVideos"></div>
+<div id="compilationVideos" hidden>
+<h3>Compilation Videos</h3>
+<div id="compilationDates"></div>
+</div>
+<button class="secondary" onclick="show('workout')">Back to Today’s Workout</button>
 </div>
 </section>
 
@@ -315,6 +325,7 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 </form>
 <p id="postStatus" role="status"></p>
 <button class="secondary" onclick="openProgress()">View Progress</button>
+<button class="secondary" onclick="show('workout')">Back to Today's Workout</button>
 </div>
 </section>
 
@@ -378,7 +389,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.11
+Development Preview v0.2.12
 </footer>
 </main>
 
@@ -414,6 +425,7 @@ function show(id){
  if(currentPage===id) return;
  stopDictation();
  if(currentPage==='recording') closeRecorder();
+ if(currentPage==='workout')clearCompilation();
  if(currentPage==='media'||currentPage==='progress') clearMediaUrls();
  currentPage=id;
  document.querySelectorAll('main section').forEach(s=>{
@@ -623,6 +635,7 @@ function renderWorkout(){
   row.append(remove);
   $('exerciseList').append(row);
  });
+ void refreshCompilation();
 }
 
 function finishWorkout(){
@@ -638,7 +651,7 @@ function finishWorkout(){
  if(!confirm('Save this workout to your fitness history?'))return;
  const history=read('workouts',[]);
  const id=crypto.randomUUID();
- history.unshift({id,date:today(),exercises:list});
+ history.unshift({id,date:today(),exercises:list,goal:compilationContext().goal});
  if(save('workouts',history)){
   save('draft_'+today(),[]);
   save('plan_'+today(),null);
@@ -839,7 +852,7 @@ function buildPlan(choice,parts=[]){
  const {label,description,exercises}=makePlan(choice,goal.text,goal.type,check,parts);
  if(!save('draft_'+today(),exercises))return;
  save('goal',goal);
- save('plan_'+today(),{label,description});
+ save('plan_'+today(),{label,description,goal});
  $('workoutStatus').textContent='';
  show('workout');
 }
@@ -1054,11 +1067,27 @@ $('recordSave').onclick=async()=>{
  }
 };
 
-async function exportVideo(entry,url){
+async function exportVideo(entry,url,status=$('mediaStatus')){
  const type=entry.blob.type.split(';')[0];
  const extension=({'video/mp4':'mp4','video/quicktime':'mov','video/webm':'webm'})[type] || 'video';
  const name=entry.name.replace(/[^a-z0-9]+/gi,'-')+'-'+new Date(entry.createdAt).toISOString().slice(0,10)+'.'+extension;
- const file=new File([entry.blob],name,{type});
+ const date=new Date(entry.createdAt);
+ const localDay=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+ const exportName=entry.compilation ? 'Workout-Highlights-'+localDay+'-'+entry.createdAt+'.'+extension : name;
+ const file=new File([entry.blob],exportName,{type});
+ if(entry.compilation&&window.showDirectoryPicker){
+  try{
+   const videos=await window.showDirectoryPicker({id:'legacy623-videos',mode:'readwrite',startIn:'videos'});
+   const folder=await videos.getDirectoryHandle('Compilation Videos',{create:true});
+   const dayFolder=await folder.getDirectoryHandle(localDay,{create:true});
+   const handle=await dayFolder.getFileHandle(exportName,{create:true});
+   const writer=await handle.createWritable();
+   await writer.write(file);
+   await writer.close();
+   status.textContent='Saved under Compilation Videos / '+localDay+'.';
+   return;
+  }catch(error){if(error.name==='AbortError')return;}
+ }
  try{
   if(navigator.canShare?.({files:[file]})){
    await navigator.share({files:[file]});
@@ -1067,7 +1096,7 @@ async function exportVideo(entry,url){
  }catch(error){if(error.name==='AbortError')return;}
  const link=document.createElement('a');
  link.href=url;
- link.download=name;
+ link.download=exportName;
  document.body.append(link);
  link.click();
  link.remove();
@@ -1080,7 +1109,10 @@ async function renderVideos(){
  clearMediaUrls();
  const revision=mediaRevision;
  const target=$('savedVideos');
+ const datedCompilations=$('compilationDates');
  target.replaceChildren();
+ datedCompilations.replaceChildren();
+ $('compilationVideos').hidden=true;
  $('mediaStatus').textContent='Loading videos…';
  try{
   const all=await mediaRequest('readonly',store=>store.getAll());
@@ -1090,8 +1122,18 @@ async function renderVideos(){
   const entries=all.filter(x=>x.kind==='video'&&x.name.toLowerCase().includes(query));
   entries.sort((a,b)=>(order==='name'?a.name.localeCompare(b.name):0)||b.createdAt-a.createdAt);
   $('mediaStatus').textContent=entries.length?'To keep a personal copy, choose Save to Device and select Save Video or Save to Files if available.':'No videos match this view.';
-  let group;
-  for(const entry of entries){
+  const compilations=entries.filter(entry=>entry.compilation).sort((a,b)=>b.createdAt-a.createdAt);
+  $('compilationVideos').hidden=!compilations.length;
+  appendVideoGroups(target,entries.filter(entry=>!entry.compilation),order);
+  appendVideoGroups(datedCompilations,compilations,'date');
+ }catch{
+  if(revision===mediaRevision)$('mediaStatus').textContent='Could not open the video library.';
+ }
+}
+
+function appendVideoGroups(target,entries,order){
+ let group;
+ for(const entry of entries){
    const date=new Date(entry.createdAt).toLocaleDateString();
    const heading=order==='name'?entry.name:date;
    if(group!==heading){
@@ -1114,9 +1156,6 @@ async function renderVideos(){
     row.append(video,makeButton('Save to Device',()=>exportVideo(entry,url)));
    });
    target.append(row);
-  }
- }catch{
-  if(revision===mediaRevision)$('mediaStatus').textContent='Could not open the video library.';
  }
 }
 
@@ -1181,6 +1220,7 @@ async function renderPostHistory(){
 }
 window.addEventListener('pagehide',()=>{
  if(currentPage==='recording')show('workout');
+ if(currentPage==='workout')clearCompilation();
 });
 
 const latest=read('checkins',[])[0];
@@ -1354,6 +1394,315 @@ new MutationObserver(()=>{
  addVoiceButtons();
 }).observe(document.querySelector('main'),{childList:true,subtree:true});
 window.addEventListener('pagehide',stopDictation);
+
+const compilationButton=$('generateCompilation');
+const compilationStatus=$('compilationStatus');
+const compilationPreview=$('compilationPreview');
+let compilationJob;
+let compilationUrl;
+let compilationVersion=0;
+$('cancelCompilation').onclick=()=>{
+ compilationJob?.abort();
+ compilationStatus.textContent='Compilation canceled.';
+};
+
+function compilationContext(){
+ const draft=getDraft();
+ const saved=read('workouts',[]).find(item=>item.date===today());
+ return draft.length ? {exercises:draft,goal:read('plan_'+today(),null)?.goal||read('goal',null)} :
+  {exercises:saved?.exercises||[],goal:saved?.goal||read('goal',null)};
+}
+
+function pickWorkoutClips(entries,exercises,day){
+ const newest=new Map();
+ for(const entry of entries){
+  if(entry.kind!=='video'||entry.compilation||new Date(entry.createdAt).toLocaleDateString()!==day)continue;
+  const key=entry.name.trim().toLowerCase();
+  if(!newest.has(key)||newest.get(key).createdAt<entry.createdAt)newest.set(key,entry);
+ }
+ const keys=new Set(exercises.map(item=>item.name.trim().toLowerCase()));
+ return [...keys].map(key=>newest.get(key)).filter(Boolean).slice(0,8);
+}
+
+async function loadWorkoutClips(context,day){
+ const entries=await mediaRequest('readonly',store=>store.getAll());
+ return pickWorkoutClips(entries,context.exercises,day);
+}
+
+async function refreshCompilation(){
+ const revision=++compilationVersion;
+ try{
+  const day=today();
+  const clips=await loadWorkoutClips(compilationContext(),day);
+  if(revision===compilationVersion&&currentPage==='workout')compilationButton.hidden=!clips.length;
+ }catch{
+  if(revision===compilationVersion)compilationButton.hidden=true;
+ }
+}
+
+function clearCompilation(){
+ compilationVersion++;
+ compilationJob?.abort();
+ compilationJob=null;
+ compilationButton.disabled=false;
+ $('cancelCompilation').hidden=true;
+ compilationButton.hidden=true;
+ compilationPreview.pause();
+ compilationPreview.removeAttribute('src');
+ compilationPreview.load();
+ compilationPreview.hidden=true;
+ $('exportCompilation').hidden=true;
+ compilationStatus.textContent='';
+ if(compilationUrl)URL.revokeObjectURL(compilationUrl);
+ compilationUrl=null;
+}
+
+function waitForMedia(video,event,signal,update){
+ return new Promise((resolve,reject)=>{
+  const timeout=setTimeout(()=>finish(new Error('This clip could not be read.')),6000);
+  const success=()=>finish();
+  const error=()=>finish(new Error('This clip could not be decoded.'));
+  const abort=()=>finish(signal.reason);
+  function finish(failure){
+   clearTimeout(timeout);
+   video.removeEventListener(event,success);
+   video.removeEventListener('error',error);
+   signal.removeEventListener('abort',abort);
+   if(failure)reject(failure);else resolve();
+  }
+  if(signal.aborted){abort();return;}
+  video.addEventListener(event,success,{once:true});
+  video.addEventListener('error',error,{once:true});
+  signal.addEventListener('abort',abort,{once:true});
+  try{update();}catch(failure){finish(failure);}
+ });
+}
+
+async function seekClip(video,time,signal){
+ if(signal.aborted)throw signal.reason;
+ if(Math.abs(video.currentTime-time)<0.04&&video.readyState>=2&&!video.seeking)return;
+ await waitForMedia(video,'seeked',signal,()=>{video.currentTime=time;});
+}
+
+async function loadClip(entry,signal){
+ const video=document.createElement('video');
+ video.muted=true;
+ video.playsInline=true;
+ video.preload='auto';
+ const url=URL.createObjectURL(entry.blob);
+ const close=()=>{
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  URL.revokeObjectURL(url);
+ };
+ try{
+  await waitForMedia(video,'loadeddata',signal,()=>{video.src=url;});
+  if(!Number.isFinite(video.duration))await seekClip(video,1e6,signal);
+  if(!Number.isFinite(video.duration)||video.duration<0.35)throw new Error('Clip is too short.');
+  return {entry,video,close,duration:video.duration};
+ }catch(error){close();throw error;}
+}
+
+function clipLengths(clips,budget){
+ let available=budget;
+ let remaining=clips.length;
+ const lengths=new Map();
+ for(const clip of [...clips].sort((a,b)=>a.duration-b.duration)){
+  const length=Math.min(clip.duration-0.08,available/remaining);
+  lengths.set(clip,length);
+  available-=length;
+  remaining--;
+ }
+ return clips.map(clip=>({...clip,length:lengths.get(clip)}));
+}
+
+async function highlightStart(clip,signal){
+ const {video,duration,length}=clip;
+ const lastStart=Math.max(0,duration-length-0.05);
+ if(lastStart<0.65)return 0;
+ const sampler=document.createElement('canvas');
+ sampler.width=32;
+ sampler.height=24;
+ const ctx=sampler.getContext('2d',{willReadFrequently:true});
+ let start=Math.min(0.5,lastStart);
+ let best=-1;
+ const sample=async(time)=>{
+  await seekClip(video,time,signal);
+  ctx.drawImage(video,0,0,32,24);
+  return ctx.getImageData(0,0,32,24).data;
+ };
+ for(let i=0;i<6;i++){
+  const candidate=lastStart*i/5;
+  const middle=candidate+length*0.45;
+  const a=await sample(middle);
+  const b=await sample(middle+Math.min(0.35,length*0.3));
+  let motion=0;
+  for(let pixel=0;pixel<a.length;pixel+=4){
+   motion+=Math.min(50,Math.abs(a[pixel]-b[pixel]));
+  }
+  if(motion>best){best=motion;start=candidate;}
+ }
+ return start;
+}
+
+function timedFrames(seconds,signal,draw){
+ return new Promise((resolve,reject)=>{
+  const started=performance.now();
+  let frame;
+  const abort=()=>{
+   cancelAnimationFrame(frame);
+   reject(signal.reason);
+  };
+  const tick=now=>{
+   try{
+    const elapsed=(now-started)/1000;
+    draw();
+    if(elapsed>=seconds){
+     signal.removeEventListener('abort',abort);
+     resolve();
+    }else frame=requestAnimationFrame(tick);
+   }catch(error){
+    signal.removeEventListener('abort',abort);
+    reject(error);
+   }
+  };
+  if(signal.aborted){reject(signal.reason);return;}
+  signal.addEventListener('abort',abort,{once:true});
+  frame=requestAnimationFrame(tick);
+ });
+}
+
+function drawCompilationTitle(ctx,canvas,day,goal){
+ ctx.fillStyle='#14090d';
+ ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.textAlign='center';
+ ctx.fillStyle='#ff536c';
+ ctx.font='bold 44px sans-serif';
+ ctx.fillText('LEGACY 623',360,450,650);
+ ctx.fillStyle='#fff';
+ ctx.font='30px sans-serif';
+ ctx.fillText(day,360,510,650);
+ const words=goal.split(/\s+/);
+ const lines=[''];
+ ctx.font='26px sans-serif';
+ for(const word of words){
+  const index=lines.length-1;
+  const next=[lines[index],word].filter(Boolean).join(' ');
+  if(lines[index]&&ctx.measureText(next).width>620)lines.push(word);
+  else lines[index]=next;
+ }
+ lines.forEach((line,index)=>ctx.fillText(line,360,570+index*35,640));
+}
+
+function drawCompilationClip(ctx,canvas,clip){
+ const {video,entry}=clip;
+ const scale=Math.min(canvas.width/video.videoWidth,canvas.height/video.videoHeight);
+ const width=video.videoWidth*scale,height=video.videoHeight*scale;
+ ctx.fillStyle='#080808';
+ ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.drawImage(video,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
+ ctx.fillStyle='rgba(0,0,0,.72)';
+ ctx.fillRect(0,canvas.height-150,canvas.width,74);
+ ctx.fillStyle='white';
+ ctx.textAlign='center';
+ ctx.font='bold 30px sans-serif';
+ ctx.fillText(entry.name,canvas.width/2,canvas.height-105,canvas.width-48);
+}
+
+async function renderCompilation(entries,day,goal,signal){
+ const canvas=document.createElement('canvas');
+ canvas.width=720;
+ canvas.height=1280;
+ if(!canvas.captureStream||!window.MediaRecorder)throw new Error('This browser cannot create a compilation.');
+ const ctx=canvas.getContext('2d');
+ const clips=[];
+ let stream,recorder;
+ try{
+  for(const entry of entries){
+   try{clips.push(await loadClip(entry,signal));}
+   catch(error){if(signal.aborted)throw error;}
+  }
+  const edit=[];
+  for(const clip of clipLengths(clips,27)){
+   try{
+    const start=await highlightStart(clip,signal);
+    await seekClip(clip.video,start,signal);
+    edit.push(clip);
+   }catch(error){if(signal.aborted)throw error;}
+  }
+  if(!edit.length)throw new Error('No saved clips could be read. Try recording a new exercise video.');
+  drawCompilationTitle(ctx,canvas,day,goal);
+  stream=canvas.captureStream(24);
+  const type=['video/mp4','video/webm;codecs=vp8','video/webm'].find(value=>MediaRecorder.isTypeSupported?.(value));
+  recorder=new MediaRecorder(stream,type?{mimeType:type}:{});
+  const chunks=[];
+  let recordingError;
+  let finish;
+  const output=new Promise(resolve=>{finish=resolve;});
+  recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
+  recorder.onerror=()=>{recordingError=new Error('This browser could not encode the compilation.');finish();};
+  recorder.onstop=finish;
+  recorder.start();
+  compilationStatus.textContent='Creating your video…';
+  await timedFrames(3,signal,()=>drawCompilationTitle(ctx,canvas,day,goal));
+  for(const clip of edit){
+   await clip.video.play();
+   try{await timedFrames(clip.length,signal,()=>drawCompilationClip(ctx,canvas,clip));}
+   finally{clip.video.pause();}
+  }
+  if(recorder.state==='recording')recorder.stop();
+  const timeout=setTimeout(finish,5000);
+  await output;
+  clearTimeout(timeout);
+  if(signal.aborted)throw signal.reason;
+  if(recordingError)throw recordingError;
+  if(!chunks.length)throw new Error('This browser returned an empty video.');
+  return new Blob(chunks,{type:recorder.mimeType||chunks[0].type});
+ }finally{
+  if(recorder?.state==='recording')recorder.stop();
+  stream?.getTracks().forEach(track=>track.stop());
+  clips.forEach(clip=>clip.close());
+ }
+}
+
+compilationButton.onclick=async()=>{
+ if(compilationJob)return;
+ const job=new AbortController();
+ compilationJob=job;
+ compilationButton.disabled=true;
+ $('cancelCompilation').hidden=false;
+ compilationStatus.textContent='Finding highlights in today’s clips…';
+ const day=today();
+ const context=compilationContext();
+ const goal=context.goal?.text||({general:'General fitness',strength:'Build strength',muscle:'Build muscle',endurance:'Muscular endurance'})[context.goal?.type]||'Workout highlights';
+ try{
+  const entries=await loadWorkoutClips(context,day);
+  if(!entries.length)throw new Error('Save at least one exercise video from today first.');
+  const blob=await renderCompilation(entries,day,goal,job.signal);
+  if(job.signal.aborted)return;
+  const entry={id:crypto.randomUUID(),kind:'video',compilation:true,name:'Workout Highlights',createdAt:Date.now(),blob};
+  let saved=true;
+  try{await mediaRequest('readwrite',store=>store.put(entry));}
+  catch{saved=false;}
+  if(job.signal.aborted)return;
+  if(compilationUrl)URL.revokeObjectURL(compilationUrl);
+  const url=compilationUrl=URL.createObjectURL(blob);
+  compilationPreview.src=url;
+  compilationPreview.hidden=false;
+  $('exportCompilation').hidden=false;
+  $('exportCompilation').onclick=()=>exportVideo(entry,url,compilationStatus);
+  compilationStatus.textContent=saved?'Compilation ready and saved to My Exercise Videos.':'Compilation ready. Use Save to Device to keep it.';
+ }catch(error){
+  if(!job.signal.aborted)compilationStatus.textContent=error.message||'Could not generate the compilation.';
+ }finally{
+  if(compilationJob===job){
+   compilationJob=null;
+   compilationButton.disabled=false;
+   $('cancelCompilation').hidden=true;
+  }
+ }
+};
 
 </script>
 </body>
