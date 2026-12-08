@@ -390,7 +390,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.13
+Development Preview v0.2.14
 </footer>
 </main>
 <dialog id="compilationDialog" aria-labelledby="compilationTitle">
@@ -416,7 +416,10 @@ Development Preview v0.2.13
 <button id="cancelCompilation" class="secondary" type="button" hidden>Cancel compilation</button>
 <p id="compilationStatus" role="status"></p>
 <video id="compilationPreview" controls playsinline hidden></video>
-<button id="exportCompilation" class="secondary" type="button" hidden>Save Compilation to Device</button>
+<div class="choices">
+<button id="saveCompilationToApp" type="button" hidden>Save to App</button>
+<button id="exportCompilation" class="secondary" type="button" hidden>Save to Phone</button>
+</div>
 <button id="closeCompilation" class="secondary" type="button">Close</button>
 </dialog>
 
@@ -1481,6 +1484,9 @@ function clearCompilation(){
  compilationPreview.load();
  compilationPreview.hidden=true;
  $('exportCompilation').hidden=true;
+ $('exportCompilation').onclick=null;
+ $('saveCompilationToApp').hidden=true;
+ $('saveCompilationToApp').onclick=null;
  compilationStatus.textContent='';
  if(compilationUrl)URL.revokeObjectURL(compilationUrl);
  compilationUrl=null;
@@ -1788,6 +1794,34 @@ async function prepareSoundtrack(context,mode,file){
  return {mode,context,destination,variant:chooseSoundtrack()};
 }
 
+function showCompilationResult(entry){
+ if(compilationUrl)URL.revokeObjectURL(compilationUrl);
+ const url=compilationUrl=URL.createObjectURL(entry.blob);
+ compilationPreview.src=url;
+ compilationPreview.hidden=false;
+ const exportButton=$('exportCompilation');
+ exportButton.hidden=false;
+ exportButton.onclick=()=>exportVideo(entry,url,compilationStatus);
+ const saveButton=$('saveCompilationToApp');
+ saveButton.hidden=false;
+ saveButton.disabled=false;
+ saveButton.textContent='Save to App';
+ saveButton.onclick=async()=>{
+  saveButton.disabled=true;
+  try{
+   await mediaRequest('readwrite',store=>store.put(entry));
+   if(compilationUrl!==url)return;
+   saveButton.textContent='Saved to App';
+   compilationStatus.textContent='Saved under My Exercise Videos → Compilation Videos.';
+  }catch{
+   if(compilationUrl!==url)return;
+   saveButton.disabled=false;
+   compilationStatus.textContent='Could not save in the app. Try again or use Save to Phone.';
+  }
+ };
+ compilationStatus.textContent='Your compilation is ready.';
+}
+
 const compilationDialog=$('compilationDialog');
 let compilationTarget;
 
@@ -1858,17 +1892,7 @@ $('buildCompilation').onclick=async()=>{
   }
   if(job.signal.aborted)return;
   const entry={id:crypto.randomUUID(),kind:'video',compilation:true,name:'Workout Highlights',createdAt:Date.now(),blob};
-  let saved=true;
-  try{await mediaRequest('readwrite',store=>store.put(entry));}
-  catch{saved=false;}
-  if(job.signal.aborted)return;
-  if(compilationUrl)URL.revokeObjectURL(compilationUrl);
-  const url=compilationUrl=URL.createObjectURL(blob);
-  compilationPreview.src=url;
-  compilationPreview.hidden=false;
-  $('exportCompilation').hidden=false;
-  $('exportCompilation').onclick=()=>exportVideo(entry,url,compilationStatus);
-  compilationStatus.textContent=saved?'Saved under My Exercise Videos → Compilation Videos.':'Compilation ready. Use Save to Device to keep it.';
+  showCompilationResult(entry);
  }catch(error){
   if(!job.signal.aborted)compilationStatus.textContent=error.message||'Could not generate the compilation.';
  }finally{
