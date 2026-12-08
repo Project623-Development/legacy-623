@@ -253,6 +253,10 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 <h2>Today's Workout</h2>
 <p id="workoutDate"></p>
 <p id="planSummary" class="notice"></p>
+<h3>Workout Checklist</h3>
+<p id="workoutCount"></p>
+<div id="exerciseList"></div>
+<h3>Add an Exercise</h3>
 <form id="exerciseForm">
 <label for="exerciseName">Exercise</label>
 <input id="exerciseName" placeholder="Lat pulldown" required maxlength="100">
@@ -264,9 +268,6 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 
 <button type="submit">+ Add Exercise</button>
 </form>
-<h3>Workout Checklist</h3>
-<p id="workoutCount"></p>
-<div id="exerciseList"></div>
 <button class="secondary" onclick="show('planner')">Choose a Workout</button>
 <button onclick="finishWorkout()">Finish & Save Workout</button>
 <p id="workoutStatus" class="success" role="status"></p>
@@ -377,7 +378,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.9
+Development Preview v0.2.10
 </footer>
 </main>
 
