@@ -63,7 +63,7 @@ button,a.button{
  font-weight:normal;
  margin-top:6px;
 }
-input,textarea,select{
+select,input,textarea,select{
  width:100%;
  background:#111;
  border:1px solid #555;
@@ -110,6 +110,12 @@ footer{
 .notice{color:#bbb;font-size:13px;line-height:1.6}
 .success{color:#78e29c}
 .record{border-bottom:1px solid #444;padding:12px 0;white-space:pre-wrap}
+[hidden]{display:none!important}
+.choices,.media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.media-grid img,.record img,video{width:100%;max-height:300px;object-fit:contain;border-radius:10px;background:#121212}
+.record img{max-width:240px;display:block;margin-top:8px}
+.recording-bar{padding:12px;border-radius:8px;background:#a81425;font-weight:700}
+details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 </style>
 </head>
 <body>
@@ -138,6 +144,10 @@ footer{
 💪 Today's Workout
 <small>Create and complete your workout checklist</small>
 </button>
+
+<button class="menu" onclick="show('planner')">Build a Workout</button>
+<button class="menu" onclick="show('media')">My Exercise Videos</button>
+<button class="menu" id="resumePost" hidden onclick="show('post')">Finish Post-Workout Check-In</button>
 
 <button class="menu" onclick="openProgress()">
 📈 My Progress
@@ -189,10 +199,33 @@ footer{
 </div>
 </section>
 
+<section id="planner" class="hidden">
+<div class="card">
+<h2>What are we working today?</h2>
+<form id="planForm">
+<label for="goal">What do you want to accomplish?</label>
+<textarea id="goal" maxlength="400" rows="2" placeholder="Example: Build muscle and focus on my upper back and biceps"></textarea>
+<label for="goalType">Training goal</label>
+<select id="goalType">
+<option value="general">General fitness</option><option value="strength">Build strength</option>
+<option value="muscle">Build muscle</option><option value="endurance">Muscular endurance</option>
+</select>
+<p id="readiness" class="notice" role="status"></p>
+<div id="workoutChoices" class="choices">
+<button type="button" value="Push">Push</button><button type="button" value="Pull">Pull</button>
+<button type="button" value="Leg">Leg</button><button type="button" value="Total Body">Total Body</button>
+<button type="button" value="Surprise me">Surprise me</button>
+</div>
+</form>
+</div>
+</section>
+
 <section id="workout" class="hidden">
 <div class="card">
 <h2>Today's Workout</h2>
 <p id="workoutDate"></p>
+<p id="planSummary" class="notice"></p>
+<button class="secondary" onclick="show('planner')">Choose a Workout</button>
 <form id="exerciseForm">
 <label for="exerciseName">Exercise</label>
 <input id="exerciseName" placeholder="Lat pulldown" required maxlength="100">
@@ -216,6 +249,50 @@ footer{
 </div>
 </section>
 
+<section id="recording" class="hidden">
+<div class="card">
+<h2 id="recordTitle">Record an Exercise</h2>
+<p id="recordStatus" role="status"></p>
+<p id="recordingBar" class="recording-bar" role="status" hidden>● Recording video and audio</p>
+<button id="recordStart" type="button">Record video</button>
+<button id="recordStop" type="button" hidden>Stop recording</button>
+<video id="recordVideo" playsinline hidden></video>
+<label for="recordFile">Or add an exercise video</label>
+<input id="recordFile" type="file" accept="video/*">
+<button id="recordSave" type="button" hidden>Save to My Exercise Videos</button>
+<button class="secondary" onclick="show('workout')">Back to Workout</button>
+</div>
+</section>
+
+<section id="media" class="hidden">
+<div class="card">
+<h2>My Exercise Videos</h2>
+<label for="videoSearch">Search by exercise name</label>
+<input id="videoSearch" type="search">
+<label for="videoSort">Organize videos by</label>
+<select id="videoSort"><option value="date">Date · newest first</option><option value="name">Exercise name</option></select>
+<p id="mediaStatus" role="status"></p>
+<div id="savedVideos"></div>
+</div>
+</section>
+
+<section id="post" class="hidden">
+<div class="card">
+<h2>Post-Workout Check-In</h2>
+<form id="postForm">
+<label for="postWeight">Current weight (lbs)</label>
+<input id="postWeight" type="number" min="1" step="0.1">
+<label for="postPhoto">Current selfie</label>
+<input id="postPhoto" type="file" accept="image/*" capture="user">
+<label for="postFeeling">How do you feel after your workout?</label>
+<textarea id="postFeeling" maxlength="1000" rows="4" required></textarea>
+<button>Save Post-Workout Check-In</button>
+</form>
+<p id="postStatus" role="status"></p>
+<button class="secondary" onclick="openProgress()">View Progress</button>
+</div>
+</section>
+
 <section id="progress" class="hidden">
 <div class="card">
 <h2>My Progress</h2>
@@ -223,6 +300,8 @@ footer{
 <div id="checkHistory"></div>
 <h3>Completed Workouts</h3>
 <div id="workoutHistory"></div>
+<h3>Post-Workout Check-Ins</h3>
+<div id="postHistory"></div>
 </div>
 </section>
 
@@ -274,8 +353,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.1.0<br>
-Foundation Edition
+Development Preview v0.2.0
 </footer>
 </main>
 
@@ -308,10 +386,18 @@ function today(){
 }
 
 function show(id){
+ if(currentPage===id) return;
+ if(currentPage==='recording') closeRecorder();
+ if(currentPage==='media'||currentPage==='progress') clearMediaUrls();
+ currentPage=id;
  document.querySelectorAll('main section').forEach(s=>{
   s.classList.toggle('hidden',s.id!==id);
  });
  if(id==='workout')renderWorkout();
+ if(id==='planner')renderPlanner();
+ if(id==='media')void renderVideos();
+ if(id==='home')$('resumePost').hidden=!pendingWorkout();
+ if(id==='post')$('postForm').hidden=!pendingWorkout();
  if(id==='achievements'){
   $('achievementCount').textContent=
    read('workouts',[]).length+' workouts saved.';
@@ -333,6 +419,7 @@ $('checkForm').addEventListener('submit',e=>{
  history.unshift(record);
  if(save('checkins',history)){
   $('checkStatus').textContent='✓ Daily check-in saved!';
+  show('planner');
  }
 });
 
@@ -361,6 +448,8 @@ $('exerciseForm').addEventListener('submit',e=>{
 function renderWorkout(){
  const list=getDraft();
  $('workoutDate').textContent=today();
+ const plan=read('plan_'+today(),null);
+ $('planSummary').textContent=plan ? plan.label+' · '+plan.description : '';
  $('workoutCount').textContent=
  list.filter(x=>x.done).length+' / '+list.length+' exercises completed';
  $('exerciseList').replaceChildren();
@@ -393,6 +482,7 @@ function renderWorkout(){
    save('draft_'+today(),updated);
    renderWorkout();
   };
+  addExerciseTools(row,item);
   row.append(remove);
   $('exerciseList').append(row);
  });
@@ -410,11 +500,14 @@ function finishWorkout(){
  }
  if(!confirm('Save this workout to your fitness history?'))return;
  const history=read('workouts',[]);
- history.unshift({date:today(),exercises:list});
+ const id=crypto.randomUUID();
+ history.unshift({id,date:today(),exercises:list});
  if(save('workouts',history)){
   save('draft_'+today(),[]);
-  renderWorkout();
-  $('workoutStatus').textContent='✓ Workout saved! Great work!';
+  save('plan_'+today(),null);
+  $('postForm').reset();
+  $('postStatus').textContent='Workout saved. Add your post-workout check-in.';
+  show('post');
  }
 }
 
@@ -427,6 +520,7 @@ function addRecord(container,text){
 
 function openProgress(){
  show('progress');
+ void renderPostHistory();
  const checks=$('checkHistory');
  const workouts=$('workoutHistory');
  checks.replaceChildren();
@@ -478,6 +572,406 @@ async function copyContext(){
  }
 }
 
+let currentPage='home';
+const catalog=[
+ {name:'Dumbbell Bench Press',group:'Push',photo:'Dumbbell_Bench_Press',video:'dumbbell-bench-press',focus:'chest triceps shoulders'},
+ {name:'Push-Up',group:'Push',photo:'Pushups',video:'push-up',focus:'chest triceps shoulders bodyweight'},
+ {name:'Single-Arm Dumbbell Row',group:'Pull',photo:'One-Arm_Dumbbell_Row',video:'dumbbell-single-arm-row',focus:'upper back lats forearms'},
+ {name:'Dumbbell Curl',group:'Pull',photo:'Dumbbell_Bicep_Curl',video:'dumbbell-curl',focus:'biceps forearms arms'},
+ {name:'Goblet Squat',group:'Leg',photo:'Goblet_Squat',video:'dumbbell-goblet-squat',focus:'quads glutes legs'},
+ {name:'Stiff-Leg Dumbbell Deadlift',group:'Leg',photo:'Stiff-Legged_Dumbbell_Deadlift',video:'https://www.muscleandstrength.com/exercises/dumbbell-stiff-leg-deadlift.html',focus:'hamstrings glutes posterior legs'}
+];
+const groups=['Push','Pull','Leg','Total Body'];
+
+function recoveryLevel(check){
+ if(!check)return 'unknown';
+ if(+check.sleep<5 || +check.energy<=3 || +check.soreness>=8 ||
+  /exhausted|barely slept|no sleep|very fatigued|bad sleep/i.test(check.notes || ''))return 'very low';
+ if(+check.sleep<7 || +check.energy<=5 || +check.soreness>=5)return 'low';
+ return 'normal';
+}
+
+function makePlan(choice,goal,goalType,check){
+ const recovery=recoveryLevel(check);
+ const tokens=goal.toLowerCase().match(/[a-z]+/g) || [];
+ const score=item=>tokens.filter(word=>item.focus.split(' ').includes(word)).length;
+ const rank=group=>catalog.filter(move=>move.group===group).sort((a,b)=>score(b)-score(a));
+ const eligible=groups.slice(0,3);
+ const scores=eligible.map(group=>Math.max(...rank(group).map(score)));
+ const highest=Math.max(...scores);
+ const options=highest ? eligible.filter((_,index)=>scores[index]===highest) : groups;
+ const label=choice==='Surprise me' ? options[Math.floor(Math.random()*options.length)] : choice;
+ const primary=label==='Total Body' ? eligible.map(group=>rank(group)[0]) : rank(label);
+ const target=/strength|stronger/i.test(goal) ? 'strength' : /endurance|stamina/i.test(goal) ? 'endurance' :
+  /muscle|size|hypertrophy/i.test(goal) ? 'muscle' : goalType;
+ const fullDose={strength:[3,6],muscle:[3,10],endurance:[2,15],general:[2,10]};
+ const [sets,reps]=recovery==='very low' ? [1,6] : recovery==='normal' ? fullDose[target] : [2,8];
+ const description=recovery==='very low' ? 'Very low recovery. Consider resting today. If you choose to train, keep this session short and easy.' :
+  recovery==='low' ? 'Reduced volume for today’s check-in. Use a light load and leave several reps in reserve.' :
+  recovery==='unknown' ? 'Starting light without a check-in from today.' :
+  'Use a controlled load and stop each set with a few good reps left.';
+ return {label,description,exercises:primary.map(move=>({name:move.name,sets,reps,load:recovery==='normal'?'':'Light effort',done:false}))};
+}
+
+function renderPlanner(){
+ const goal=read('goal',{text:'',type:'general'});
+ $('goal').value=goal.text;
+ $('goalType').value=goal.type;
+ const check=read('checkins',[]).find(item=>item.date===today());
+ const level=recoveryLevel(check);
+ $('readiness').textContent=level==='very low' ? 'Your check-in suggests very low recovery. Rest is an option today. Any generated plan will be light and short.' :
+  level==='low' ? 'Your check-in calls for a lighter session today.' :
+  level==='unknown' ? 'No check-in for today. The planner will start light.' : 'Your plan will use today’s check-in and your goal.';
+}
+
+$('planForm').onsubmit=event=>event.preventDefault();
+$('workoutChoices').onclick=event=>{
+ const choice=event.target.closest('button')?.value;
+ if(!choice)return;
+ const goal={text:$('goal').value.trim(),type:$('goalType').value};
+ const check=read('checkins',[]).find(item=>item.date===today());
+ if(getDraft().length&&!confirm('Replace today’s workout checklist with this plan?'))return;
+ const {label,description,exercises}=makePlan(choice,goal.text,goal.type,check);
+ if(!save('draft_'+today(),exercises))return;
+ save('goal',goal);
+ save('plan_'+today(),{label,description});
+ $('workoutStatus').textContent='';
+ show('workout');
+};
+
+function makeButton(label,action){
+ const button=document.createElement('button');
+ button.type='button';
+ button.className='secondary';
+ button.textContent=label;
+ button.onclick=action;
+ return button;
+}
+
+function addExerciseTools(row,item){
+ const move=catalog.find(x=>x.name.toLowerCase()===item.name.toLowerCase());
+ const details=document.createElement('details');
+ const summary=document.createElement('summary');
+ summary.textContent='How to do this exercise';
+ details.append(summary);
+ if(move){
+  const images=document.createElement('div');
+  images.className='media-grid';
+  for(const [index,position] of ['starting','finishing'].entries()){
+   const image=document.createElement('img');
+   image.loading='lazy';
+   image.alt=move.name+' · '+position+' position';
+   image.src='https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/'+move.photo+'/'+index+'.jpg';
+   images.append(image);
+  }
+  details.append(images);
+ }
+ const guide=document.createElement('a');
+ guide.className='button secondary';
+ guide.target='_blank';
+ guide.rel='noopener noreferrer';
+ guide.textContent=move?'Watch video demonstration':'Find a video demonstration';
+ guide.href=move?(move.video.startsWith('https://')?move.video:'https://musclewiki.com/exercise/'+move.video) :
+  'https://www.youtube.com/results?search_query='+encodeURIComponent(item.name+' exercise form demonstration');
+ details.append(guide);
+ row.append(details,makeButton('Record '+item.name,()=>openRecorder(item.name)));
+}
+
+function mediaRequest(mode,operation){
+ return new Promise((resolve,reject)=>{
+  const opening=indexedDB.open('legacy623-media',1);
+  opening.onupgradeneeded=()=>opening.result.createObjectStore('media',{keyPath:'id'});
+  opening.onerror=()=>reject(opening.error);
+  opening.onsuccess=()=>{
+   const db=opening.result;
+   try{
+    const tx=db.transaction('media',mode);
+    const request=operation(tx.objectStore('media'));
+    tx.oncomplete=()=>{db.close();resolve(request.result);};
+    tx.onabort=()=>{db.close();reject(tx.error);};
+   }catch(error){db.close();reject(error);}
+  };
+ });
+}
+
+const mediaUrls=new Set();
+let mediaRevision=0;
+function mediaUrl(blob){
+ const url=URL.createObjectURL(blob);
+ mediaUrls.add(url);
+ return url;
+}
+function clearMediaUrls(){
+ mediaRevision++;
+ mediaUrls.forEach(url=>URL.revokeObjectURL(url));
+ mediaUrls.clear();
+}
+
+let capture;
+const player=$('recordVideo');
+function showClip(session,blob){
+ if(session.url)URL.revokeObjectURL(session.url);
+ session.blob=blob;
+ session.url=URL.createObjectURL(blob);
+ player.srcObject=null;
+ player.src=session.url;
+ player.muted=false;
+ player.controls=true;
+ player.hidden=false;
+ $('recordSave').hidden=false;
+}
+function cameraState(active,busy=false){
+ $('recordingBar').hidden=!active;
+ $('recordStop').hidden=!active;
+ $('recordStart').disabled=active||busy;
+ $('recordFile').disabled=active||busy;
+ $('recordSave').disabled=active||busy;
+}
+function closeRecorder(){
+ const session=capture;
+ capture=null;
+ if(session?.recorder?.state==='recording')session.recorder.stop();
+ session?.stream?.getTracks().forEach(track=>track.stop());
+ player.pause();
+ player.srcObject=null;
+ player.removeAttribute('src');
+ player.load();
+ player.hidden=true;
+ if(session?.url)URL.revokeObjectURL(session.url);
+}
+function openRecorder(name){
+ show('recording');
+ capture={name};
+ $('recordTitle').textContent='Record '+name;
+ $('recordStatus').textContent='';
+ $('recordFile').value='';
+ $('recordSave').hidden=true;
+ cameraState(false);
+}
+const clipLimit=100_000_000;
+$('recordFile').onchange=()=>{
+ const file=$('recordFile').files[0];
+ $('recordFile').value='';
+ if(!capture||!file)return;
+ if(!file.type.startsWith('video/')||file.size>clipLimit){
+  $('recordStatus').textContent='Choose a video file up to 100 MB.';
+  return;
+ }
+ showClip(capture,file);
+ $('recordStatus').textContent='Review your video, then save it.';
+};
+
+$('recordStart').onclick=async()=>{
+ const session=capture;
+ if(!session)return;
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){
+  $('recordStatus').textContent='Camera recording is unavailable here. Add a video file instead.';
+  return;
+ }
+ cameraState(false,true);
+ $('recordStatus').textContent='Waiting for camera and microphone access…';
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+  if(capture!==session){stream.getTracks().forEach(track=>track.stop());return;}
+  session.stream=stream;
+  const recorder=session.recorder=new MediaRecorder(stream);
+  const chunks=[];
+  let size=0;
+  let error='';
+  recorder.ondataavailable=event=>{
+   size+=event.data.size;
+   if(size>clipLimit){
+    error='The recording exceeded 100 MB.';
+    if(recorder.state==='recording')$('recordStop').click();
+   }else if(event.data.size)chunks.push(event.data);
+  };
+  recorder.onerror=()=>{
+   error='Recording failed.';
+   if(capture===session)cameraState(false,true);
+  };
+  recorder.onstop=()=>{
+   stream.getTracks().forEach(track=>track.stop());
+   if(capture!==session)return;
+   cameraState(false);
+   if(!error&&chunks.length){
+    showClip(session,new Blob(chunks,{type:recorder.mimeType||chunks[0].type}));
+    $('recordStatus').textContent='Review your recording, then save it.';
+   }else{
+    player.srcObject=null;
+    if(session.blob)showClip(session,session.blob);
+    else player.hidden=true;
+    $('recordStatus').textContent=error||'No video was captured.';
+   }
+  };
+  recorder.start(1000);
+  player.removeAttribute('src');
+  player.srcObject=stream;
+  player.controls=false;
+  player.muted=true;
+  player.hidden=false;
+  void player.play().catch(()=>{});
+  cameraState(true);
+  $('recordStatus').textContent='';
+ }catch{
+  session.stream?.getTracks().forEach(track=>track.stop());
+  if(capture!==session)return;
+  cameraState(false);
+  $('recordStatus').textContent='Could not start the camera or microphone. Check permissions or add a video file.';
+ }
+};
+
+$('recordStop').onclick=()=>{
+ if(capture?.recorder?.state!=='recording')return;
+ capture.recorder.stop();
+ cameraState(false,true);
+ $('recordStatus').textContent='Preparing your video…';
+};
+
+$('recordSave').onclick=async()=>{
+ const session=capture;
+ if(!session?.blob)return;
+ cameraState(false,true);
+ try{
+  await mediaRequest('readwrite',store=>store.put({
+   id:crypto.randomUUID(),kind:'video',name:session.name,createdAt:Date.now(),blob:session.blob
+  }));
+  if(capture===session)show('media');
+ }catch{
+  if(capture!==session)return;
+  cameraState(false);
+  $('recordStatus').textContent='Could not save the video. Check available device storage.';
+ }
+};
+
+async function exportVideo(entry,url){
+ const type=entry.blob.type.split(';')[0];
+ const extension=({'video/mp4':'mp4','video/quicktime':'mov','video/webm':'webm'})[type] || 'video';
+ const name=entry.name.replace(/[^a-z0-9]+/gi,'-')+'-'+new Date(entry.createdAt).toISOString().slice(0,10)+'.'+extension;
+ const file=new File([entry.blob],name,{type});
+ try{
+  if(navigator.canShare?.({files:[file]})){
+   await navigator.share({files:[file]});
+   return;
+  }
+ }catch(error){if(error.name==='AbortError')return;}
+ const link=document.createElement('a');
+ link.href=url;
+ link.download=name;
+ document.body.append(link);
+ link.click();
+ link.remove();
+}
+
+$('videoSearch').oninput=loadVisibleVideos;
+$('videoSort').onchange=loadVisibleVideos;
+function loadVisibleVideos(){void renderVideos();}
+async function renderVideos(){
+ clearMediaUrls();
+ const revision=mediaRevision;
+ const target=$('savedVideos');
+ target.replaceChildren();
+ $('mediaStatus').textContent='Loading videos…';
+ try{
+  const all=await mediaRequest('readonly',store=>store.getAll());
+  if(revision!==mediaRevision||currentPage!=='media')return;
+  const query=$('videoSearch').value.trim().toLowerCase();
+  const order=$('videoSort').value;
+  const entries=all.filter(x=>x.kind==='video'&&x.name.toLowerCase().includes(query));
+  entries.sort((a,b)=>(order==='name'?a.name.localeCompare(b.name):0)||b.createdAt-a.createdAt);
+  $('mediaStatus').textContent=entries.length?'To keep a personal copy, choose Save to Device and select Save Video or Save to Files if available.':'No videos match this view.';
+  let group;
+  for(const entry of entries){
+   const date=new Date(entry.createdAt).toLocaleDateString();
+   const heading=order==='name'?entry.name:date;
+   if(group!==heading){
+    group=heading;
+    const title=document.createElement('h3');
+    title.textContent=heading;
+    target.append(title);
+   }
+   const row=document.createElement('details');
+   const summary=document.createElement('summary');
+   summary.textContent=order==='name'?date:entry.name;
+   row.append(summary);
+   row.addEventListener('toggle',()=>{
+    if(!row.open||row.querySelector('video'))return;
+    const video=document.createElement('video');
+    video.controls=true;
+    video.playsInline=true;
+    const url=mediaUrl(entry.blob);
+    video.src=url;
+    row.append(video,makeButton('Save to Device',()=>exportVideo(entry,url)));
+   });
+   target.append(row);
+  }
+ }catch{
+  if(revision===mediaRevision)$('mediaStatus').textContent='Could not open the video library.';
+ }
+}
+
+function pendingWorkout(){
+ return read('workouts',[]).find(workout=>workout.id&&!workout.post);
+}
+
+$('postForm').onsubmit=async event=>{
+ event.preventDefault();
+ const workout=pendingWorkout();
+ if(!workout)return;
+ const feeling=$('postFeeling').value.trim();
+ if(!feeling){$('postStatus').textContent='Enter how you feel.';return;}
+ const photo=$('postPhoto').files[0];
+ if(photo&&(!photo.type.startsWith('image/')||photo.size>20_000_000)){
+  $('postStatus').textContent='Choose a photo up to 20 MB.';
+  return;
+ }
+ const submit=event.submitter;
+ submit.disabled=true;
+ const post={weight:$('postWeight').value,feeling,photoId:photo?'photo-'+workout.id:null};
+ try{
+  if(photo)await mediaRequest('readwrite',store=>store.put({id:post.photoId,kind:'photo',blob:photo}));
+  const latest=read('workouts',[]);
+  if(!save('workouts',latest.map(item=>item.id===workout.id?{...item,post}:item))){
+   $('postStatus').textContent='Could not save your check-in. Try again.';
+   return;
+  }
+  $('postForm').reset();
+  $('postForm').hidden=true;
+  $('postStatus').textContent='Post-workout check-in saved.';
+ }catch{$('postStatus').textContent='Could not save your photo. Check available device storage.';}
+ finally{submit.disabled=false;}
+};
+
+async function renderPostHistory(){
+ clearMediaUrls();
+ const revision=mediaRevision;
+ const target=$('postHistory');
+ target.replaceChildren();
+ const workouts=read('workouts',[]).filter(item=>item.post);
+ if(!workouts.length)addRecord(target,'No post-workout check-ins yet.');
+ for(const workout of workouts){
+  const row=document.createElement('div');
+  target.append(row);
+  const {weight,feeling,photoId}=workout.post;
+  addRecord(row,workout.date+'\nWeight: '+(weight?weight+' lbs':'Not entered')+'\n'+feeling);
+  if(!photoId)continue;
+  try{
+   const photo=await mediaRequest('readonly',store=>store.get(photoId));
+   if(revision!==mediaRevision||currentPage!=='progress')return;
+   if(photo){
+    const img=document.createElement('img');
+    img.alt='Post-workout selfie for '+workout.date;
+    img.src=mediaUrl(photo.blob);
+    row.firstElementChild.append(img);
+   }
+  }catch{
+   if(revision===mediaRevision)addRecord(row,'Photo unavailable.');
+  }
+ }
+}
+window.addEventListener('pagehide',()=>{
+ if(currentPage==='recording')show('workout');
+});
+
 const latest=read('checkins',[])[0];
 if(latest&&latest.date===today()){
  ['weight','sleep','energy','soreness','notes'].forEach(id=>{
@@ -487,3 +981,4 @@ if(latest&&latest.date===today()){
 </script>
 </body>
 </html>
+
