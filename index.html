@@ -127,6 +127,8 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 .body-picker legend{padding:0 6px;font-weight:700}
 .body-parts label{display:flex;align-items:center;gap:8px;padding:8px;background:#23161b;border-radius:8px;margin:0}
 .body-parts input{width:20px;height:20px;margin:0;accent-color:#b51030}
+.bar-weight{display:block;margin:12px 0}
+.bar-weight input{margin:4px 0 0}
 </style>
 </head>
 <body>
@@ -367,7 +369,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.4
+Development Preview v0.2.5
 </footer>
 </main>
 
@@ -507,6 +509,37 @@ $('exerciseForm').addEventListener('submit',e=>{
  }
 });
 
+function addBarWeight(row,item,index){
+ const label=document.createElement('label');
+ label.className='bar-weight';
+ label.textContent='Bar weight (bar only)';
+ const input=document.createElement('input');
+ input.type='text';
+ input.maxLength=40;
+ input.placeholder='e.g. 45 lbs or 20 kg';
+ input.value=item.barWeight??'';
+ input.addEventListener('change',()=>{
+  const draft=getDraft();
+  const exercise=draft[index];
+  if(!exercise)return;
+  const previous=exercise.barWeight??'';
+  exercise.barWeight=input.value.trim();
+  input.value=save('draft_'+today(),draft)?exercise.barWeight:previous;
+ });
+ label.append(input);
+ const usesBar=/\b(barbell|bar|smith machine|ez[ -]?curl)\b/i.test(item.name);
+ if(usesBar){
+  row.append(label);
+ }else{
+  const details=document.createElement('details');
+  const summary=document.createElement('summary');
+  summary.textContent='Using a bar?';
+  details.open=Boolean(item.barWeight);
+  details.append(summary,label);
+  row.append(details);
+ }
+}
+
 function renderWorkout(){
  const list=getDraft();
  $('workoutDate').textContent=today();
@@ -534,6 +567,7 @@ function renderWorkout(){
   if(item.done)text.style.textDecoration='line-through';
   label.append(check,text);
   row.append(label);
+  addBarWeight(row,item,i);
   item.setDetails.forEach((set,index)=>{
    row.append(createSetRow(set,index,(key,input)=>{
     const updated=getDraft();
@@ -635,7 +669,8 @@ function openProgress(){
   addRecord(workouts,x.date+'\n'+x.exercises.map(item=>{
    const sets=exerciseSets(item).map((set,index)=>
     'Set '+(index+1)+' · '+(set.load||'Weight / resistance unspecified')+' · '+set.reps+' reps');
-   return [(item.done?'✓ ':'○ ')+item.name,...sets].join('\n');
+   const heading=(item.done?'✓ ':'○ ')+item.name;
+   return [heading,...(item.barWeight?['Bar weight: '+item.barWeight]:[]),...sets].join('\n');
   }).join('\n'));
  });
 }
