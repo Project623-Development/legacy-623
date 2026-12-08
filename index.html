@@ -120,6 +120,13 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 .set-row legend{font-weight:700;padding:0 4px}
 .set-row label{display:block;margin:0;min-width:0}
 .set-row input{width:100%;margin:4px 0 0}
+.goal-heading{font-size:1.65rem;font-weight:750;margin:0 0 12px}
+.goal-heading label{font-size:inherit;font-weight:inherit;color:inherit}
+.workout-question{font-size:1.2rem;margin:18px 0 10px}
+.body-picker{border:1px solid #742033;border-radius:10px;margin:14px 0 0;padding:12px;min-width:0}
+.body-picker legend{padding:0 6px;font-weight:700}
+.body-parts label{display:flex;align-items:center;gap:8px;padding:8px;background:#23161b;border-radius:8px;margin:0}
+.body-parts input{width:20px;height:20px;margin:0;accent-color:#b51030}
 </style>
 </head>
 <body>
@@ -205,9 +212,8 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 
 <section id="planner" class="hidden">
 <div class="card">
-<h2>What are we working today?</h2>
 <form id="planForm">
-<label for="goal">What do you want to accomplish?</label>
+<h2 class="goal-heading"><label for="goal">What do you want to accomplish today?</label></h2>
 <textarea id="goal" maxlength="400" rows="2" placeholder="Example: Build muscle and focus on my upper back and biceps"></textarea>
 <label for="goalType">Training goal</label>
 <select id="goalType">
@@ -215,11 +221,19 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
 <option value="muscle">Build muscle</option><option value="endurance">Muscular endurance</option>
 </select>
 <p id="readiness" class="notice" role="status"></p>
+<h3 class="workout-question">What are we working today or would you rather select which body part to work?</h3>
 <div id="workoutChoices" class="choices">
 <button type="button" value="Push">Push</button><button type="button" value="Pull">Pull</button>
 <button type="button" value="Leg">Leg</button><button type="button" value="Total Body">Total Body</button>
 <button type="button" value="Surprise me">Surprise me</button>
+<button type="button" id="bodyPartsToggle" aria-expanded="false" aria-controls="bodyPicker">Body Parts</button>
 </div>
+<fieldset id="bodyPicker" class="body-picker" hidden>
+<legend>Choose one or more body parts</legend>
+<div id="bodyParts" class="body-parts choices"></div>
+<button type="button" id="buildBodyPlan">Build My Workout</button>
+<p id="bodyStatus" class="notice" role="status"></p>
+</fieldset>
 </form>
 </div>
 </section>
@@ -353,7 +367,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.1
+Development Preview v0.2.2
 </footer>
 </main>
 
@@ -637,13 +651,48 @@ async function copyContext(){
 
 let currentPage='home';
 const catalog=[
- {name:'Dumbbell Bench Press',group:'Push',photo:'Dumbbell_Bench_Press',video:'dumbbell-bench-press',focus:'chest triceps shoulders'},
- {name:'Push-Up',group:'Push',photo:'Pushups',video:'push-up',focus:'chest triceps shoulders bodyweight'},
- {name:'Single-Arm Dumbbell Row',group:'Pull',photo:'One-Arm_Dumbbell_Row',video:'dumbbell-single-arm-row',focus:'upper back lats forearms'},
- {name:'Dumbbell Curl',group:'Pull',photo:'Dumbbell_Bicep_Curl',video:'dumbbell-curl',focus:'biceps forearms arms'},
- {name:'Goblet Squat',group:'Leg',photo:'Goblet_Squat',video:'dumbbell-goblet-squat',focus:'quads glutes legs'},
- {name:'Stiff-Leg Dumbbell Deadlift',group:'Leg',photo:'Stiff-Legged_Dumbbell_Deadlift',video:'https://www.muscleandstrength.com/exercises/dumbbell-stiff-leg-deadlift.html',focus:'hamstrings glutes posterior legs'}
-];
+ ['Dumbbell Bench Press','Push','Chest','Dumbbell_Bench_Press','dumbbell-bench-press','triceps shoulders'],
+ ['Dumbbell Shoulder Press','Push','Shoulders','Dumbbell_Shoulder_Press','https://www.youtube.com/watch?v=0JfYxMRsUCQ','delts overhead press'],
+ ['Cable Triceps Pushdown','Push','Triceps','Triceps_Pushdown','cable-bar-pushdown','arms'],
+ ['Push-Up','Push','Chest','Pushups','push-up','triceps shoulders bodyweight'],
+ ['Dumbbell Lateral Raise','Push','Shoulders','Side_Lateral_Raise','dumbbell-lateral-raise','delts'],
+ ['Dumbbell Fly','Push','Chest','Dumbbell_Flyes','dumbbell-fly','pecs'],
+ ['Dumbbell Front Raise','Push','Shoulders','Front_Dumbbell_Raise','dumbbell-front-raise','delts'],
+ ['Cable Rope Pushdown','Push','Triceps','Triceps_Pushdown_-_Rope_Attachment','cable-rope-pushdown','arms'],
+ ['Single-Arm Overhead Triceps Extension','Push','Triceps','Dumbbell_One-Arm_Triceps_Extension','dumbbell-single-arm-overhead-tricep-extension','arms'],
+ ['Single-Arm Dumbbell Row','Pull','Back','One-Arm_Dumbbell_Row','dumbbell-single-arm-row','upper back lats forearms'],
+ ['Dumbbell Curl','Pull','Biceps','Dumbbell_Bicep_Curl','dumbbell-curl','forearms arms'],
+ ['Wide-Grip Lat Pulldown','Pull','Back','Wide-Grip_Lat_Pulldown','machine-lat-pulldown','upper back lats'],
+ ['Seated Cable Row','Pull','Back','Seated_Cable_Rows','machine-seated-cable-row','upper back lats'],
+ ['Hammer Curl','Pull','Biceps','Hammer_Curls','dumbbell-single-arm-hammer-curl','forearms arms','Forearms'],
+ ['Concentration Curl','Pull','Biceps','Concentration_Curls','dumbbell-concentration-curl','arms'],
+ ['Dumbbell Wrist Curl','Pull','Forearms','Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench','dumbbell-wrist-curl','grip'],
+ ['Reverse Barbell Curl','Pull','Forearms','Reverse_Barbell_Curl','barbell-reverse-curl','grip biceps'],
+ ['Goblet Squat','Leg','Legs','Goblet_Squat','dumbbell-goblet-squat','quads glutes'],
+ ['Stiff-Leg Dumbbell Deadlift','Leg','Legs','Stiff-Legged_Dumbbell_Deadlift','https://www.muscleandstrength.com/exercises/dumbbell-stiff-leg-deadlift.html','hamstrings glutes posterior'],
+ ['Dumbbell Lunge','Leg','Legs','Dumbbell_Lunges','dumbbell-forward-lunge','quads glutes'],
+ ['Crunch','Core','Core','Crunches','crunch','abs stomach'],
+ ['Reverse Crunch','Core','Core','Reverse_Crunch','reverse-crunch','abs stomach'],
+ ['Bicycle Crunch','Core','Core','Air_Bike','bicycle-crunch','abs stomach obliques']
+].map(([name,group,part,photo,video,keywords,secondaryPart])=>({
+ name,group,part,photo,video,focus:(part.toLowerCase()+' '+keywords),secondaryPart
+}));
+const bodyParts=['Chest','Shoulders','Triceps','Back','Biceps','Forearms','Legs','Core'];
+
+function bodyPartExercises(parts,score,limit){
+ const pools=parts.map(part=>catalog.filter(move=>move.part===part||move.secondaryPart===part)
+  .sort((a,b)=>score(b)-score(a)));
+ const selected=new Set();
+ for(let round=0;round<Math.max(...pools.map(pool=>pool.length));round++){
+  for(const pool of pools){
+   const move=pool[round];
+   if(move)selected.add(move);
+   if(selected.size>=limit)return [...selected];
+  }
+ }
+ return [...selected];
+}
+
 const groups=['Push','Pull','Leg','Total Body'];
 
 function recoveryLevel(check){
@@ -654,7 +703,7 @@ function recoveryLevel(check){
  return 'normal';
 }
 
-function makePlan(choice,goal,goalType,check){
+function makePlan(choice,goal,goalType,check,parts=[]){
  const recovery=recoveryLevel(check);
  const tokens=goal.toLowerCase().match(/[a-z]+/g) || [];
  const score=item=>tokens.filter(word=>item.focus.split(' ').includes(word)).length;
@@ -664,7 +713,14 @@ function makePlan(choice,goal,goalType,check){
  const highest=Math.max(...scores);
  const options=highest ? eligible.filter((_,index)=>scores[index]===highest) : groups;
  const label=choice==='Surprise me' ? options[Math.floor(Math.random()*options.length)] : choice;
- const primary=label==='Total Body' ? eligible.map(group=>rank(group)[0]) : rank(label);
+ const pushEssentials=catalog.filter(move=>move.group==='Push').slice(0,4);
+ const groupLimit=recovery==='very low'||recovery==='low' ? 4 : 5;
+ const bodyLimit=recovery==='very low'||recovery==='low' ? Math.max(3,parts.length) : 8;
+ const primary=choice==='Body Parts' ? bodyPartExercises(parts,score,bodyLimit) :
+  label==='Total Body' ? eligible.map(group=>rank(group)[0]) :
+  label==='Push' ? [...pushEssentials,
+   ...rank('Push').filter(move=>!pushEssentials.includes(move)).slice(0,groupLimit-pushEssentials.length)] :
+  rank(label).slice(0,groupLimit);
  const target=/strength|stronger/i.test(goal) ? 'strength' : /endurance|stamina/i.test(goal) ? 'endurance' :
   /muscle|size|hypertrophy/i.test(goal) ? 'muscle' : goalType;
  const fullDose={strength:[3,6],muscle:[3,10],endurance:[2,15],general:[2,10]};
@@ -673,7 +729,7 @@ function makePlan(choice,goal,goalType,check){
   recovery==='low' ? 'Reduced volume for today’s check-in. Use a light load and leave several reps in reserve.' :
   recovery==='unknown' ? 'Starting light without a check-in from today.' :
   'Use a controlled load and stop each set with a few good reps left.';
- return {label,description,exercises:primary.map(move=>({name:move.name,setDetails:Array.from({length:sets},()=>({reps,load:recovery==='normal'?'':'Light effort'})),done:false}))};
+ return {label:choice==='Body Parts'?parts.join(' + '):label,description,exercises:primary.map(move=>({name:move.name,setDetails:Array.from({length:sets},()=>({reps,load:recovery==='normal'?'':'Light effort'})),done:false}))};
 }
 
 function renderPlanner(){
@@ -688,19 +744,42 @@ function renderPlanner(){
 }
 
 $('planForm').onsubmit=event=>event.preventDefault();
+for(const part of bodyParts){
+ const label=document.createElement('label');
+ const input=document.createElement('input');
+ input.type='checkbox';
+ input.value=part;
+ label.append(input,part);
+ $('bodyParts').append(label);
+}
+$('bodyPartsToggle').onclick=()=>{
+ const picker=$('bodyPicker');
+ picker.hidden=!picker.hidden;
+ $('bodyPartsToggle').setAttribute('aria-expanded',String(!picker.hidden));
+ if(!picker.hidden)$('bodyParts').querySelector('input').focus();
+};
 $('workoutChoices').onclick=event=>{
  const choice=event.target.closest('button')?.value;
- if(!choice)return;
+ if(groups.includes(choice)||choice==='Surprise me')buildPlan(choice);
+};
+$('buildBodyPlan').onclick=()=>{
+ const parts=Array.from($('bodyParts').querySelectorAll('input:checked'),input=>input.value);
+ $('bodyStatus').textContent=parts.length?'':'Choose at least one body part.';
+ if(parts.length)buildPlan('Body Parts',parts);
+};
+$('bodyParts').onchange=()=>$('bodyStatus').textContent='';
+
+function buildPlan(choice,parts=[]){
  const goal={text:$('goal').value.trim(),type:$('goalType').value};
  const check=read('checkins',[]).find(item=>item.date===today());
  if(getDraft().length&&!confirm('Replace today’s workout checklist with this plan?'))return;
- const {label,description,exercises}=makePlan(choice,goal.text,goal.type,check);
+ const {label,description,exercises}=makePlan(choice,goal.text,goal.type,check,parts);
  if(!save('draft_'+today(),exercises))return;
  save('goal',goal);
  save('plan_'+today(),{label,description});
  $('workoutStatus').textContent='';
  show('workout');
-};
+}
 
 function makeButton(label,action){
  const button=document.createElement('button');
@@ -1044,5 +1123,6 @@ if(latest&&latest.date===today()){
 </script>
 </body>
 </html>
+
 
 
