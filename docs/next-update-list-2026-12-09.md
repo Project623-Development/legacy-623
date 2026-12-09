@@ -1,0 +1,10 @@
+# LEGACY 623 — Next Update List
+
+Separate from the December 9 update batch Bobbie is already coding. Roadmap only; do not add to the current build.
+
+## 1. Opt-in recording submissions for LEGACY 623 advertising
+
+- Recording a video or choosing to keep it in LEGACY 623 does not share it with LEGACY 623 or grant advertising permission. Keep saved recordings on the user's device by default; do not upload or collect all recordings centrally.
+- Offer a separate, optional action such as **Share a video with LEGACY 623 for advertising**. Let users preview and select the exact clip(s) they want to submit. No preselected clips or consent boxes.
+- Before sending, explain the intended promotional use and where the clip could appear. Require explicit confirmation for the selected clip(s). Skipping or declining must not affect recording, saving, or any other app feature.
+- Only selected and confirmed clips are transferred, into a restricted review queue, not a public feed. Submission does not automatically publish a clip. Define retention, how users can contact LEGACY 623 to withdraw permission, and eligibility/consent for anyone else visible before releasing the feature.
