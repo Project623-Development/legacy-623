@@ -790,7 +790,7 @@ function renderWorkout(){
    setRow.append(makeButton('Remove this set',()=>{const draft=getDraft();const ex=draft[i];if(ex.setDetails.length<=1){alert('Keep at least one set.');return;}if(!confirm('Remove this set?'))return;ex.setDetails.splice(index,1);ex.done=ex.setDetails.every(x=>x.done??ex.done);if(save('draft_'+today(),draft)){save('activeSet_'+today(),{exercise:i,set:-1});renderWorkout();}}));details.append(setRow);
   });
   const move=(delta)=>{const draft=getDraft(); const j=i+delta;if(j<0||j>=draft.length)return; [draft[i],draft[j]]=[draft[j],draft[i]];if(save('draft_'+today(),draft)){expandedWorkoutIndex=j;renderWorkout();}};
-  const up=makeButton('↑ Move up',()=>move(-1));up.disabled=i===0;const down=makeButton('↓ Move down',()=>move(1));down.disabled=i===list.length-1;details.append(up,down);
+  const reorder=document.createElement('details');const reorderTitle=document.createElement('summary');reorderTitle.textContent='Move workout up or down';reorder.append(reorderTitle);const up=makeButton('↑ Move up',()=>move(-1));up.disabled=i===0;const down=makeButton('↓ Move down',()=>move(1));down.disabled=i===list.length-1;const reorderButtons=document.createElement('div');reorderButtons.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';reorderButtons.append(up,down);reorder.append(reorderButtons);details.append(reorder);
   const addSet=makeButton('+ Add Set',()=>{
    const updated=getDraft();
    const exercise=updated[i];
