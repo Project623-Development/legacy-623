@@ -16,3 +16,7 @@ Add home workout plans and program choices for guardians and dancers in LEGACY 6
 ## 3. Tailored home workout generator — proposed design
 
 Support generating at-home plans for guardians and dancers. For future review, consider tailoring by participant, time available, ability, and equipment on hand. Specific presets, filters, and launch scope are not finalized.
+
+## 4. Home Workout duration selection
+
+When a user taps a preset duration, immediately highlight only that choice in red, with a clear selected state that does not rely on color alone. Selecting another duration returns the previous choice to its default appearance. Keep the minute value below in sync; custom entry should not leave a mismatched preset highlighted. Home Workout only. Notes for a future update; do not implement in the current build.
