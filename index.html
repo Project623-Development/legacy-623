@@ -171,6 +171,36 @@ details{margin:12px 0} summary{cursor:pointer;padding:8px 0}
   background-size:cover;
  }
 }
+
+/* The dashboard uses its own artwork. Each other screen has a distinct theme-aware pattern. */
+main > section:not(#home){position:relative;isolation:isolate}
+main > section:not(#home)::before{
+ content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:var(--screen-background);
+ opacity:.68;
+ mask-image:linear-gradient(90deg,#000,transparent 33%,transparent 67%,#000);
+}
+@media(max-width:849px){
+ main > section:not(#home)::before{
+  opacity:.5;
+  mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.25) 65%,transparent);
+ }
+}
+#entrance{--screen-background:repeating-linear-gradient(146deg,transparent 0 71px,color-mix(in srgb,var(--accent-text) 23%,transparent) 71px 72px), radial-gradient(ellipse at 50% 5%,color-mix(in srgb,var(--accent) 48%,transparent),transparent 60%)}
+#homeTraining{--screen-background:radial-gradient(circle at 13% 34%,color-mix(in srgb,var(--accent) 48%,transparent),transparent 35%),repeating-linear-gradient(0deg,color-mix(in srgb,var(--accent-text) 23%,transparent) 0 1px,transparent 1px 108px),repeating-linear-gradient(90deg,color-mix(in srgb,var(--accent-text) 23%,transparent) 0 1px,transparent 1px 108px)}
+#checkin{--screen-background:repeating-radial-gradient(circle at 14% 28%,transparent 0 57px,color-mix(in srgb,var(--accent-text) 23%,transparent) 57px 58px)}
+#planner{--screen-background:repeating-linear-gradient(55deg,transparent 0 67px,color-mix(in srgb,var(--accent-text) 23%,transparent) 67px 68px),repeating-linear-gradient(125deg,transparent 0 67px,color-mix(in srgb,var(--accent-text) 23%,transparent) 67px 68px)}
+#schedule{--screen-background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--accent-text) 23%,transparent) 0 1px,transparent 1px 58px),repeating-linear-gradient(90deg,color-mix(in srgb,var(--accent-text) 23%,transparent) 0 1px,transparent 1px 58px),radial-gradient(circle at 87% 24%,color-mix(in srgb,var(--accent) 48%,transparent),transparent 40%)}
+#scheduleEdit{--screen-background:repeating-linear-gradient(0deg,transparent 0 45px,color-mix(in srgb,var(--accent-text) 23%,transparent) 45px 46px),radial-gradient(ellipse at 88% 24%,color-mix(in srgb,var(--accent) 48%,transparent),transparent 32%)}
+#workout{--screen-background:repeating-linear-gradient(120deg,transparent 0 25px,color-mix(in srgb,var(--accent-text) 23%,transparent) 25px 26px),linear-gradient(132deg,color-mix(in srgb,var(--accent) 48%,transparent),transparent 43%)}
+#recording{--screen-background:radial-gradient(circle at 86% 22%,color-mix(in srgb,var(--accent) 48%,transparent),transparent 25%),repeating-radial-gradient(circle at 86% 22%,transparent 0 48px,color-mix(in srgb,var(--accent-text) 23%,transparent) 48px 49px)}
+#media{--screen-background:repeating-linear-gradient(0deg,transparent 0 71px,color-mix(in srgb,var(--accent-text) 23%,transparent) 71px 72px),repeating-linear-gradient(90deg,transparent 0 143px,color-mix(in srgb,var(--accent-text) 23%,transparent) 143px 144px)}
+#post{--screen-background:repeating-radial-gradient(circle at 85% 38%,transparent 0 83px,color-mix(in srgb,var(--accent-text) 23%,transparent) 83px 84px),radial-gradient(ellipse at 86% 40%,color-mix(in srgb,var(--accent) 48%,transparent),transparent 42%)}
+#progress{--screen-background:repeating-linear-gradient(90deg,transparent 0 33px,color-mix(in srgb,var(--accent-text) 23%,transparent) 33px 34px),linear-gradient(155deg,transparent 57%,color-mix(in srgb,var(--accent) 48%,transparent) 57.3%,transparent 65%)}
+#nutrition{--screen-background:radial-gradient(circle,color-mix(in srgb,var(--accent-text) 23%,transparent) 2px,transparent 3px) 0 0 / 36px 36px}
+#recovery{--screen-background:repeating-radial-gradient(ellipse at 9% 48%,transparent 0 53px,color-mix(in srgb,var(--accent-text) 23%,transparent) 54px 55px),radial-gradient(ellipse at 9% 55%,color-mix(in srgb,var(--accent) 48%,transparent),transparent 59%)}
+#achievements{--screen-background:conic-gradient(from 30deg at 90% 25%,transparent,color-mix(in srgb,var(--accent) 48%,transparent),transparent 20%,color-mix(in srgb,var(--accent) 48%,transparent) 40%,transparent 41%,transparent 70%,color-mix(in srgb,var(--accent) 48%,transparent),transparent),repeating-radial-gradient(circle at 90% 25%,transparent 0 95px,color-mix(in srgb,var(--accent-text) 23%,transparent) 95px 96px)}
+#bobbie{--screen-background:repeating-conic-gradient(from 0deg at 13% 28%,color-mix(in srgb,var(--accent-text) 23%,transparent) 0deg .6deg,transparent .6deg 30deg),repeating-radial-gradient(circle at 13% 28%,transparent 0 63px,color-mix(in srgb,var(--accent-text) 23%,transparent) 63px 64px)}
 </style>
 </head>
 <body>
