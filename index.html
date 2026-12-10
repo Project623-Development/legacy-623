@@ -202,6 +202,12 @@ main > section:not(#home)::before{
   background-image:linear-gradient(180deg,rgba(8,8,8,.42),rgba(8,8,8,.76) 58%,#080808),var(--legacy-scenes);
   bottom:auto;height:clamp(320px,65svh,640px);
  }
+ #home::before{
+  background-image:linear-gradient(180deg,rgba(8,8,8,.42),rgba(8,8,8,.76) 58%,#080808),var(--legacy-neon-gym);
+  background-position:center;
+  background-size:cover;
+  bottom:auto;height:clamp(320px,65svh,640px);
+ }
 }
 @media(min-width:850px){
  #home::before{filter:brightness(1.32) saturate(1.15)}
