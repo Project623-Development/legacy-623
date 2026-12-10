@@ -32,3 +32,7 @@ After generating/saving the accomplishment poster, Done or Finish opens the exis
 ## 7. Post-workout selfie picker on iPhone
 
 Investigate the reported failure of Current selfie / Choose File in Post-Workout Check-In, separate from the poster's photo picker. Keep the selfie optional. Verify camera, photo library, preview, cancel, and saving with and without a photo in iPhone Safari and the installed web app. Cause not yet confirmed.
+
+## 8. Collapse Add an Exercise on populated Today’s Workout
+
+Once Today’s Workout has exercises, show **Add an Exercise** as a compact, collapsed control. Tap to expand the form; collapse it again only after a successful add. Keep entered values available if validation fails, and leave a clear first-add path when the workout is empty. This applies to the shared Today’s Workout form, not individual exercise rows. Preserve all existing sets, loads, and completion state. Verify the newly added exercise and prior progress survive reload.
