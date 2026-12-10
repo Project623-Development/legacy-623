@@ -8,3 +8,11 @@ Separate from the December 9 update batch Bobbie is already coding. Roadmap only
 - Offer a separate, optional action such as **Share a video with LEGACY 623 for advertising**. Let users preview and select the exact clip(s) they want to submit. No preselected clips or consent boxes.
 - Before sending, explain the intended promotional use and where the clip could appear. Require explicit confirmation for the selected clip(s). Skipping or declining must not affect recording, saving, or any other app feature.
 - Only selected and confirmed clips are transferred, into a restricted review queue, not a public feed. Submission does not automatically publish a clip. Define retention, how users can contact LEGACY 623 to withdraw permission, and eligibility/consent for anyone else visible before releasing the feature.
+
+## 2. At-home workout programs for guardians and dancers
+
+Add home workout plans and program choices for guardians and dancers in LEGACY 623 only. Proposed choices in the existing Home Workout flow: Guardian Fitness, Dancer Conditioning, and Guardian & Dancer Together, alongside General Fitness. Keep the existing workflow available. No READY 623 integration or data sharing.
+
+## 3. Tailored home workout generator — proposed design
+
+Support generating at-home plans for guardians and dancers. For future review, consider tailoring by participant, time available, ability, and equipment on hand. Specific presets, filters, and launch scope are not finalized.
