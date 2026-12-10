@@ -209,9 +209,19 @@ main > section:not(#home)::before{
   bottom:auto;height:clamp(320px,65svh,640px);
  }
 }
-@media(min-width:850px){
- #home::before{filter:brightness(1.32) saturate(1.15)}
+
+/* Match the scene lighting to the active color theme. */
+:root[data-theme="blue"]{--scene-hue:225deg}
+:root[data-theme="pink"]{--scene-hue:325deg}
+:root[data-theme="purple"]{--scene-hue:275deg}
+:root[data-theme="green"]{--scene-hue:115deg}
+:root[data-theme="orange"]{--scene-hue:35deg}
+:root[data-theme="yellow"]{--scene-hue:62deg}
+:root[data-theme="platinum"]{--scene-saturation:0;--scene-brightness:1.28}
+main > section::before{
+ filter:hue-rotate(var(--scene-hue,0deg)) saturate(var(--scene-saturation,1.15)) brightness(var(--scene-brightness,1.12));
 }
+
 </style>
 </head>
 <body>
