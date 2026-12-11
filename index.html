@@ -993,6 +993,7 @@ const catalog=[
  ['Dumbbell Curl','Pull','Biceps','Dumbbell_Bicep_Curl','dumbbell-curl','forearms arms'],
  ['Wide-Grip Lat Pulldown','Pull','Back','Wide-Grip_Lat_Pulldown','machine-lat-pulldown','upper back lats'],
  ['Seated Cable Row','Pull','Back','Seated_Cable_Rows','machine-seated-cable-row','upper back lats'],
+ ['Dumbbell Shrug','Pull','Trapezius','Dumbbell_Shrug','dumbbell-shrug','traps upper back'],
  ['Hammer Curl','Pull','Biceps','Hammer_Curls','dumbbell-single-arm-hammer-curl','forearms arms','Forearms'],
  ['Concentration Curl','Pull','Biceps','Concentration_Curls','dumbbell-concentration-curl','arms'],
  ['Dumbbell Wrist Curl','Pull','Forearms','Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench','dumbbell-wrist-curl','grip'],
@@ -1002,11 +1003,12 @@ const catalog=[
  ['Dumbbell Lunge','Leg','Legs','Dumbbell_Lunges','dumbbell-forward-lunge','quads glutes'],
  ['Crunch','Core','Core','Crunches','crunch','abs stomach'],
  ['Reverse Crunch','Core','Core','Reverse_Crunch','reverse-crunch','abs stomach'],
- ['Bicycle Crunch','Core','Core','Air_Bike','bicycle-crunch','abs stomach obliques']
+ ['Bicycle Crunch','Core','Core','Air_Bike','bicycle-crunch','abs stomach obliques','Obliques'],
+ ['Dumbbell Side Bend','Core','Obliques','Dumbbell_Side_Bend','dumbbell-side-bend','core lateral flexion']
 ].map(([name,group,part,photo,video,keywords,secondaryPart])=>({
  name,group,part,photo,video,focus:(part.toLowerCase()+' '+keywords),secondaryPart
 }));
-const bodyParts=['Chest','Shoulders','Triceps','Back','Biceps','Forearms','Legs','Core'];
+const bodyParts=['Chest','Shoulders','Triceps','Back','Trapezius','Biceps','Forearms','Legs','Core','Obliques'];
 
 function bodyPartExercises(parts,score,limit){
  const pools=parts.map(part=>catalog.filter(move=>move.part===part||move.secondaryPart===part)
@@ -2267,7 +2269,7 @@ function renderStrengthReview(container){
  if(!groups.size)addRecord(panel,'No workouts in this review window.');
  const muscles=new Map();let unknown=0;
  for(const w of eligible)for(const ex of w.exercises||[]){const n=exerciseSets(ex).filter(x=>x.done??ex.done).length;if(!n)continue;const entry=catalog.find(c=>c.name.toLowerCase()===ex.name.trim().toLowerCase());if(entry)muscles.set(entry.part,(muscles.get(entry.part)||0)+n);else unknown+=n;}
- addRecord(panel,'Muscle-group coverage · completed sets (primary catalog group only)\n'+['Chest','Shoulders','Triceps','Back','Biceps','Forearms','Legs','Core'].map(m=>m+': '+(muscles.get(m)||0)).join('\n')+'\nUnclassified sets: '+unknown+'\nZero or low recorded coverage may merit review; this is not proof of undertraining.');
+ addRecord(panel,'Muscle-group coverage · completed sets (primary catalog group only)\n'+bodyParts.map(m=>m+': '+(muscles.get(m)||0)).join('\n')+'\nUnclassified sets: '+unknown+'\nZero or low recorded coverage may merit review; this is not proof of undertraining.');
  const records=new Map();
  for(const w of dated)for(const ex of w.exercises||[]){const k=ex.name.trim().toLowerCase();for(const set of exerciseSets(ex)){if(!(set.done??ex.done))continue;const load=parseLoad(set.load);if(!load||load.value<=0||!Number.isFinite(Number(set.reps)))continue;const id=k+'|'+load.unit;const r=records.get(id)||{name:ex.name,unit:load.unit,weight:0,reps:0,volume:0};if(load.value>r.weight||(load.value===r.weight&&Number(set.reps)>r.reps)){r.weight=load.value;r.reps=Number(set.reps);}r.volume=Math.max(r.volume,load.value*Number(set.reps));records.set(id,r);}}
  addRecord(panel,'Personal records · all saved completed sets\n'+([...records.values()].map(r=>r.name+': '+r.weight+' '+r.unit+' × '+r.reps+' reps; best single-set volume '+r.volume+' '+r.unit+'·reps').join('\n')||'No comparable numeric weights recorded.'));
