@@ -206,8 +206,20 @@ main:has(> #entrance:not(.hidden)) > header h1{margin:0;font-size:clamp(27px,7vw
 main:has(> #entrance:not(.hidden)) > header .subtitle{
  color:#fff;font-size:clamp(15px,4.15vw,24px);font-weight:700;line-height:1.35;text-shadow:0 2px 14px #000;
 }
-#entrance .launch-actions{display:grid;gap:10px}
-#entrance .launch-actions button{margin:0;min-height:54px}
+/* Recolor the crest accents while keeping the white and silver artwork neutral. */
+:root[data-theme="blue"]{--launch-logo-filter:hue-rotate(220deg) saturate(1.45)}
+:root[data-theme="pink"]{--launch-logo-filter:hue-rotate(320deg) saturate(.85) brightness(1.15)}
+:root[data-theme="purple"]{--launch-logo-filter:hue-rotate(270deg) saturate(1.4)}
+:root[data-theme="green"]{--launch-logo-filter:hue-rotate(115deg) saturate(1.25)}
+:root[data-theme="orange"]{--launch-logo-filter:hue-rotate(35deg) saturate(1.25)}
+:root[data-theme="yellow"]{--launch-logo-filter:hue-rotate(66deg) saturate(1.25)}
+:root[data-theme="platinum"]{--launch-logo-filter:grayscale(1)}
+main:has(> #entrance:not(.hidden)) > header .logo{filter:var(--launch-logo-filter,none)}
+#entrance .launch-actions{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+ width:min(100%,330px);margin-inline:auto;
+}
+#entrance .launch-actions button{margin:0;min-height:48px;padding:9px 6px;font-size:clamp(13px,3.7vw,16px)}
 #entrance .launch-actions button:focus-visible{outline:3px solid white;outline-offset:3px}
 </style>
 </head>
