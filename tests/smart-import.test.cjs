@@ -318,6 +318,42 @@ const fixtures=[
       ]
     ],
     0
+  ],
+  [
+    "Exercise | Sets | Reps | Weight | Rest | Notes\nBench Press | 3 | 10 | 95 lb | 60 sec | slow",
+    [
+      [
+        "Bench Press",
+        3,
+        10,
+        "95 LB"
+      ]
+    ],
+    0
+  ],
+  [
+    "Exercise | Weight | Sets | Reps\nPush-ups |  | 3 | 10",
+    [
+      [
+        "Push-ups",
+        3,
+        10,
+        ""
+      ]
+    ],
+    0
+  ],
+  [
+    "Exercise\tWeight\tSets\tReps\tTempo\nCable Row\t70\t4\t12\t3-1-1",
+    [
+      [
+        "Cable Row",
+        4,
+        12,
+        "70 LB"
+      ]
+    ],
+    0
   ]
 ];
 for(const [input,expected,warnings] of fixtures){
