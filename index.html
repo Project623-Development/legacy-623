@@ -2217,8 +2217,8 @@ function parseWorkoutText(value){
   if(/^\d+(?:\s*\/\s*\d+)*$/.test(b)){const rows=b.split('/').flatMap(n=>make(1,n)||[null]);return rows.length<=100&&rows.every(Boolean)?rows:null;}
   return null;
  };
- const headerKey=s=>/^(?:exercise(?: name)?|movement|name)$/i.test(s)?'name':/^(?:sets?|# sets)$/i.test(s)?'sets':/^(?:reps?|repetitions)$/i.test(s)?'reps':/^(?:weight|load|resistance|wt)(?:\s*\(?\s*(?:lb|lbs|kg)\s*\)?)?$/i.test(s)?'load':null;
- const splitCells=s=>s.split(/\s*\|\s*|\t+|\s*,\s*|\s{2,}/).map(x=>x.trim()).filter(Boolean);
+ const headerKey=s=>/^(?:exercise(?: name)?|movement|name)$/i.test(s)?'name':/^(?:sets?|# sets)$/i.test(s)?'sets':/^(?:reps?|repetitions)$/i.test(s)?'reps':/^(?:weight|load|resistance|wt)(?:\s*\(?\s*(?:lb|lbs|kg)\s*\)?)?$/i.test(s)?'load':/^(?:rest(?: time)?|tempo|notes?|rpe|rir|time|duration|muscle(?: group)?|intensity)$/i.test(s)?'ignore':null;
+ const splitCells=s=>{if(s.includes('|'))return s.replace(/^\s*\||\|\s*$/g,'').split('|').map(x=>x.trim());if(s.includes('\t'))return s.split('\t').map(x=>x.trim());return s.split(/\s*,\s*|\s{2,}/).map(x=>x.trim()).filter(Boolean);};
  let header=null,pending=null;
  const add=(name,rows,raw)=>{name=cleanName(name);if(!validName(name)||!rows?.length){invalid.push(raw);return false;}items.push({name,setDetails:rows,done:false});return true;};
  const flush=()=>{if(!pending)return;const rows=parseBody(pending.parts.join(' '));if(rows)add(pending.name,rows,pending.raw.join(' / '));else invalid.push(pending.raw.join(' / '));pending=null;};
@@ -2228,11 +2228,11 @@ function parseWorkoutText(value){
   let cells=splitCells(line);
   if(cells.length<3)cells=line.replace(/\b(?:exercise name\b|weight\s*\(\s*(?:lb|lbs|kg)\s*\))/gi,m=>m.replace(/\s+/g,'_')).split(/\s+/).map(x=>x.replace(/_/g,' '));
   const keys=cells.map(headerKey);
-  if(keys.includes('name')&&keys.includes('sets')&&keys.includes('reps')&&keys.every(Boolean)&&new Set(keys).size===keys.length){flush();header={keys,kg:cells.some(c=>/\bkg\b/i.test(c))};continue;}
+  if(keys.includes('name')&&keys.includes('sets')&&keys.includes('reps')&&keys.every(Boolean)&&new Set(keys.filter(k=>k!=='ignore')).size===keys.filter(k=>k!=='ignore').length){flush();header={keys,kg:cells.some(c=>/\bkg\b/i.test(c))};continue;}
   if(isNoise(line)){if(isHeading(line))flush();continue;}
   if(header){
    let values=splitCells(line);
-   if(values.length!==header.keys.length&&header.keys[0]==='name'){
+   if(values.length!==header.keys.length&&header.keys[0]==='name'&&!header.keys.includes('ignore')){
     const numericColumns=header.keys.length-1;
     const m=line.match(new RegExp('^(.+?)\\s+('+Array.from({length:numericColumns},()=>'(?:'+loadPattern+')').join('\\s+')+')$','i'));
     if(m){const tail=m[2].match(new RegExp(loadPattern,'gi'));if(tail?.length===numericColumns)values=[m[1],...tail.map(x=>x.trim())];}
