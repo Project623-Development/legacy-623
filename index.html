@@ -347,10 +347,14 @@ main > header .logo{filter:var(--brand-logo-filter,none)}
 <button type="button" id="buildBodyPlan">Build My Workout</button>
 <p id="bodyStatus" class="notice" role="status"></p>
 </fieldset>
-<details id="workoutImport"><summary>Paste or Import a Workout</summary><label for="importTextFile">Upload workout text file (.txt)</label><input id="importTextFile" type="file" accept=".txt,text/plain"><p id="textFileStatus" role="status"></p><p class="notice">Take a picture, upload a screenshot, or paste a workout in different layouts. Review the exercise names, weight, sets and reps before importing.</p><label for="scanCamera">Take a picture</label><input id="scanCamera" type="file" accept="image/*" capture="environment"><label for="scanPhoto">Upload photo or screenshot</label><input id="scanPhoto" type="file" accept="image/*"><p id="scanStatus" role="status"></p><label for="importPlan">Workout text (editable)</label><textarea id="importPlan" rows="7" placeholder="Bench press: 3x12&#10;Incline press: 40 lbs x 15, 45 lbs x 12"></textarea><details><summary>Sample workout list</summary><p>These are examples, not a required format. Tables, labeled sets/reps/weight and multi-line exercise blocks are also supported.</p><pre id="importSample" style="white-space:pre-wrap;background:#fff;color:#111;padding:12px;border-radius:8px;font-size:16px">Lat Pulldown: 100 lb x 15, 115 lb x 12, 130 lb x 8
+<details id="workoutImport"><summary>Paste or Import a Workout</summary><label for="importTextFile">Upload workout text file (.txt)</label><input id="importTextFile" type="file" accept=".txt,text/plain"><p id="textFileStatus" role="status"></p><p class="notice">Take a picture, upload a screenshot, or paste a workout in different layouts. Review exercise names, weights, sets and units before importing.</p><label for="scanCamera">Take a picture</label><input id="scanCamera" type="file" accept="image/*" capture="environment"><label for="scanPhoto">Upload photo or screenshot</label><input id="scanPhoto" type="file" accept="image/*"><p id="scanStatus" role="status"></p><label for="importPlan">Workout text (editable)</label><textarea id="importPlan" rows="7" placeholder="Bench press: 3x12&#10;Incline press: 40 lbs x 15, 45 lbs x 12"></textarea><details><summary>Sample workout list</summary><p>These are examples, not a required format. Tables, labeled sets/reps/weight and multi-line exercise blocks are also supported.</p><pre id="importSample" style="white-space:pre-wrap;background:#fff;color:#111;padding:12px;border-radius:8px;font-size:16px">Lat Pulldown: 100 lb x 15, 115 lb x 12, 130 lb x 8
 Leg Press: 180 lb x 15, 270 lb x 12, 360 lb x 10
 Hammer Curl: 3x12
-Reverse Crunch: 3x15</pre><button type="button" id="copyImportSample">Copy Import Template</button><button type="button" id="saveImportSample">Save Sample Picture</button><p id="sampleStatus" role="status"></p></details><button type="button" id="previewImport">Preview import</button><div id="importPreview"></div><button type="button" id="applyImport" hidden>Review and import</button></details>
+Reverse Crunch: 3x15
+Farmer's Carry: 40 lb x 30 sec, 50 lb x 30 sec
+Plank: 30 sec, 45 sec
+Walking: 3 x 100 m
+Lunge: 3 x 12 reps per side</pre><button type="button" id="copyImportSample">Copy Import Template</button><button type="button" id="saveImportSample">Save Sample Picture</button><p id="sampleStatus" role="status"></p></details><button type="button" id="previewImport">Preview import</button><div id="importPreview"></div><button type="button" id="applyImport" hidden>Review and import</button></details>
 <button type="button" class="secondary" onclick="if(prebuildMode)editScheduled();else show('workout')">Create My Own Workout</button>
 </form>
 </div>
@@ -499,7 +503,7 @@ Your fitness data is not automatically shared with ChatGPT.
 <footer>
 Made with He[ART]. Built with Passion.<br>
 A Project 623 Initiative<br>
-Development Preview v0.2.34
+Development Preview v0.2.35
 </footer>
 </main>
 <dialog id="compilationDialog" aria-labelledby="compilationTitle">
@@ -662,22 +666,35 @@ function getDraft(){
 }
 
 function displayLoad(value){const v=String(value??'').trim();return /^\d+(?:\.\d+)?$/.test(v)?v+' LB':v.replace(/\s*lbs?$/i,' LB').replace(/\s*kg$/i,' KG');}
+// Existing rep-only records retain their original schema. Measured sets store a separate quantity and unit.
+function metricSpec(set){
+ const specs={'sec':{label:'Seconds',max:86400,step:'any'},'min':{label:'Minutes',max:1440,step:'any'},'m':{label:'Meters',max:1000000,step:'any'},'km':{label:'Kilometers',max:1000,step:'any'},'ft':{label:'Feet',max:1000000,step:'any'},'yd':{label:'Yards',max:1000000,step:'any'},'mi':{label:'Miles',max:1000,step:'any'},'reps/side':{label:'Reps per side',max:500,step:'1'}};
+ return set.measure?specs[set.measure]:null;
+}
+function validSetMetric(set){
+ const spec=metricSpec(set),n=Number(set.measure?set.quantity:set.reps);
+ return Number.isFinite(n)&&n>0&&n<=(spec?.max??500)&&(!(set.measure)||!!spec)&&((spec?.step==='any')||Number.isInteger(n));
+}
+function setMetricText(set){return set.measure?set.quantity+' '+(set.measure==='reps/side'?'reps per side':set.measure):set.reps+' reps';}
+function setSummary(set){return [displayLoad(set.load),setMetricText(set)].filter(Boolean).join(' × ');}
+function nextSet(previous){return previous?.measure?{measure:previous.measure,quantity:previous.quantity,load:previous.load||'',done:false}:{reps:previous?.reps||12,load:previous?.load||'',done:false};}
 function createSetRow(set,index,onChange){
  const row=document.createElement('fieldset');
  row.className='set-row';
  const legend=document.createElement('legend');
  legend.textContent='Set '+(index+1);
  row.append(legend);
- for(const [key,title] of [['load','Total Weight/Resistance'],['reps','Reps']]){
+ for(const [key,title] of [['load','Total Weight/Resistance'],[set.measure?'quantity':'reps',metricSpec(set)?.label||'Reps']]){
   const label=document.createElement('label');
   label.textContent=title;
   const input=document.createElement('input');
   input.name=key;
   input.value=key==='load'?displayLoad(set[key]):set[key];
-  if(key==='reps'){
+  if(key!=='load'){
    input.type='number';
-   input.min=1;
-   input.max=500;
+   input.min=metricSpec(set)?.step==='any'?0.000001:1;
+   input.max=metricSpec(set)?.max??500;
+   input.step=metricSpec(set)?.step??'1';
    input.required=true;
   }else{
    input.placeholder='e.g. 90 lbs';
@@ -825,7 +842,7 @@ function renderWorkout(){
   addBarWeight(details,item,i);
   item.setDetails.forEach((set,index)=>{
    const active=read('activeSet_'+today(),{});const selected=active.exercise===i?active.set:-1;
-   const setToggle=makeButton((set.done??item.done?'✓ ':'')+'Set '+(index+1)+' · '+(displayLoad(set.load)||'Weight not entered')+' × '+set.reps+' reps '+(selected===index?'▴':'▾'),()=>{save('activeSet_'+today(),{exercise:i,set:selected===index?-1:index});renderWorkout();});
+   const setToggle=makeButton((set.done??item.done?'✓ ':'')+'Set '+(index+1)+' · '+setSummary(set)+' '+(selected===index?'▴':'▾'),()=>{save('activeSet_'+today(),{exercise:i,set:selected===index?-1:index});renderWorkout();});
    setToggle.className='workout-toggle'+((set.done??item.done)?' workout-complete':'');setToggle.setAttribute('aria-expanded',String(selected===index));details.append(setToggle);
    if(selected!==index)return;
    const setRow=createSetRow(set,index,(key,input)=>{
@@ -838,7 +855,7 @@ function renderWorkout(){
      return;
     }
     const previous=current[key];
-    current[key]=key==='reps'?Number(input.value):input.value.trim();
+    current[key]=key==='load'?input.value.trim():Number(input.value);
     if(!save('draft_'+today(),updated))input.value=previous;
    });
    const completed=document.createElement('label');
@@ -867,7 +884,7 @@ function renderWorkout(){
    if(!exercise)return;
    const previous=exercise.setDetails[exercise.setDetails.length-1];
    exercise.setDetails.forEach(set=>{set.done=set.done??exercise.done;});
-   exercise.setDetails.push({reps:previous?.reps||12,load:previous?.load||'',done:false});
+   exercise.setDetails.push(nextSet(previous));
    exercise.done=false;
    if(!save('draft_'+today(),updated))return;
    save('activeSet_'+today(),{exercise:i,set:exercise.setDetails.length-1});renderWorkout();
@@ -949,7 +966,7 @@ function openProgress(){
   workouts.append(posterButton);
   addRecord(workouts,x.date+(x.partial?' · Finished early':'')+(x.finishReason?' · '+x.finishReason:'')+'\n'+x.exercises.map(item=>{
    const sets=exerciseSets(item).map((set,index)=>
-    ((set.done??item.done)?'✓ ':'○ ')+'Set '+(index+1)+' · '+(set.load||'Weight / resistance unspecified')+' · '+set.reps+' reps'+(set.feeling?' · '+set.feeling:'')+(set.feedback?' · '+set.feedback:''));
+    ((set.done??item.done)?'✓ ':'○ ')+'Set '+(index+1)+' · '+(set.load||'Weight / resistance unspecified')+' · '+setMetricText(set)+(set.feeling?' · '+set.feeling:'')+(set.feedback?' · '+set.feedback:''));
    const heading=(item.done?'✓ ':'○ ')+item.name;
    return [heading,...(item.barWeight?['Bar weight: '+item.barWeight]:[]),...sets].join('\n');
   }).join('\n'));
@@ -1123,9 +1140,9 @@ function activateScheduled(){const date=localISO(),plans=read('scheduledWorkouts
 function renderSchedule(){const root=$('scheduledList');root.replaceChildren();const plans=read('scheduledWorkouts',{});for(const date of Object.keys(plans).sort()){const plan=plans[date];const card=document.createElement('div');card.className='record';const title=document.createElement('p');title.textContent=date+' · '+plan.name+' · '+plan.exercises.length+' exercises'+(read('activated_'+date,false)?' · Started':'');card.append(title,makeButton('Edit / reschedule',()=>{scheduledOriginal=date;scheduledEdit=JSON.parse(JSON.stringify(plan));scheduledEdit.date=date;openScheduleEditor();}),makeButton('Remove planned workout',()=>{if(confirm('Remove this calendar entry? Active workout and history will not be deleted.')){const all=read('scheduledWorkouts',{});delete all[date];if(save('scheduledWorkouts',all))renderSchedule();}}));root.append(card);}if(!root.children.length)root.textContent='No scheduled workouts yet.';}
 function editScheduled(){const date=$('plannedDate').value;if(!date||date<localISO()){alert('Choose a valid date.');return;}const existing=read('scheduledWorkouts',{})[date];scheduledOriginal=existing?date:null;scheduledEdit=existing?JSON.parse(JSON.stringify(existing)):{date,name:$('plannedName').value.trim()||'My workout',exercises:[],description:'Prebuilt workout',goal:{text:$('goal').value,type:$('goalType').value}};scheduledEdit.date=date;openScheduleEditor();}
 function openScheduleEditor(){show('scheduleEdit');$('editDate').min=localISO();$('editDate').value=scheduledEdit.date;$('editName').value=scheduledEdit.name;renderScheduledExercises();}
-function renderScheduledExercises(){const root=$('scheduledExercises');root.replaceChildren();scheduledEdit.exercises.forEach((ex,i)=>{const card=document.createElement('div');card.className='exercise';const name=document.createElement('input');name.value=ex.name;name.placeholder='Exercise name';name.oninput=()=>ex.name=name.value;card.append(name);ex.setDetails.forEach((set,j)=>{card.append(createSetRow(set,j,(key,input)=>{if(input.checkValidity())set[key]=key==='reps'?Number(input.value):input.value;}));});card.append(makeButton('+ Add set',()=>{ex.setDetails.push({reps:12,load:'',done:false});renderScheduledExercises();}),makeButton('Remove last set',()=>{if(ex.setDetails.length>1){ex.setDetails.pop();renderScheduledExercises();}}),makeButton('Move up',()=>{if(i>0){[scheduledEdit.exercises[i-1],scheduledEdit.exercises[i]]=[ex,scheduledEdit.exercises[i-1]];renderScheduledExercises();}}),makeButton('Remove exercise',()=>{scheduledEdit.exercises.splice(i,1);renderScheduledExercises();}));root.append(card);});}
+function renderScheduledExercises(){const root=$('scheduledExercises');root.replaceChildren();scheduledEdit.exercises.forEach((ex,i)=>{const card=document.createElement('div');card.className='exercise';const name=document.createElement('input');name.value=ex.name;name.placeholder='Exercise name';name.oninput=()=>ex.name=name.value;card.append(name);ex.setDetails.forEach((set,j)=>{card.append(createSetRow(set,j,(key,input)=>{if(input.checkValidity())set[key]=key==='load'?input.value:Number(input.value);}));});card.append(makeButton('+ Add set',()=>{ex.setDetails.push(nextSet(ex.setDetails.at(-1)));renderScheduledExercises();}),makeButton('Remove last set',()=>{if(ex.setDetails.length>1){ex.setDetails.pop();renderScheduledExercises();}}),makeButton('Move up',()=>{if(i>0){[scheduledEdit.exercises[i-1],scheduledEdit.exercises[i]]=[ex,scheduledEdit.exercises[i-1]];renderScheduledExercises();}}),makeButton('Remove exercise',()=>{scheduledEdit.exercises.splice(i,1);renderScheduledExercises();}));root.append(card);});}
 function addScheduledExercise(){scheduledEdit.exercises.push({name:'',done:false,setDetails:[{reps:12,load:'',done:false}]});renderScheduledExercises();}
-function saveScheduledEdit(){const date=$('editDate').value,name=$('editName').value.trim();if(!date||date<localISO()||!name||!scheduledEdit.exercises.length||scheduledEdit.exercises.some(x=>!x.name.trim()||x.setDetails.some(y=>!Number.isInteger(+y.reps)||+y.reps<1||+y.reps>500))){alert('Enter a valid date, workout name, exercises and reps.');return;}const all=read('scheduledWorkouts',{});if(all[date]&&date!==scheduledOriginal&&!confirm('Replace the scheduled plan for this date?'))return;if(scheduledOriginal&&scheduledOriginal!==date)delete all[scheduledOriginal];all[date]={...scheduledEdit,date,name};if(save('scheduledWorkouts',all)){if(date===localISO())activateScheduled();show('schedule');}}
+function saveScheduledEdit(){const date=$('editDate').value,name=$('editName').value.trim();if(!date||date<localISO()||!name||!scheduledEdit.exercises.length||scheduledEdit.exercises.some(x=>!x.name.trim()||x.setDetails.some(y=>!validSetMetric(y)))){alert('Enter a valid date, workout name, exercises and set measurements.');return;}const all=read('scheduledWorkouts',{});if(all[date]&&date!==scheduledOriginal&&!confirm('Replace the scheduled plan for this date?'))return;if(scheduledOriginal&&scheduledOriginal!==date)delete all[scheduledOriginal];all[date]={...scheduledEdit,date,name};if(save('scheduledWorkouts',all)){if(date===localISO())activateScheduled();show('schedule');}}
 function makeButton(label,action){
  const button=document.createElement('button');
  button.type='button';
@@ -2143,9 +2160,9 @@ $('buildCompilation').onclick=async()=>{
 };
 
 
-const importSampleText="Lat Pulldown: 100 lb x 15, 115 lb x 12, 130 lb x 8\nLeg Press: 180 lb x 15, 270 lb x 12, 360 lb x 10\nHammer Curl: 3x12\nReverse Crunch: 3x15";
+const importSampleText="Lat Pulldown: 100 lb x 15, 115 lb x 12, 130 lb x 8\nLeg Press: 180 lb x 15, 270 lb x 12, 360 lb x 10\nHammer Curl: 3x12\nReverse Crunch: 3x15\nFarmer's Carry: 40 lb x 30 sec, 50 lb x 30 sec\nPlank: 30 sec, 45 sec\nWalking: 3 x 100 m\nLunge: 3 x 12 reps per side";
 $('copyImportSample').onclick=async()=>{try{await navigator.clipboard.writeText(importSampleText);$('sampleStatus').textContent='Template copied.';}catch(e){$('sampleStatus').textContent='Select and copy the sample text manually.';}};
-$('saveImportSample').onclick=()=>{const c=document.createElement('canvas');c.width=1400;c.height=360;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#111';ctx.font='32px Arial';importSampleText.split('\n').forEach((line,i)=>ctx.fillText(line,40,65+i*70));c.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='legacy-623-import-sample.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);},'image/png');};
+$('saveImportSample').onclick=()=>{const c=document.createElement('canvas');c.width=1400;c.height=650;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#111';ctx.font='32px Arial';importSampleText.split('\n').forEach((line,i)=>ctx.fillText(line,40,65+i*70));c.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='legacy-623-import-sample.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);},'image/png');};
 let importedPlan=[],importWarnings=[];
 $('openPrebuildImport').onclick=()=>{
  const importer=$('workoutImport');
@@ -2185,15 +2202,48 @@ function parseWorkoutText(value){
  const loadLabel='(?:weight|load|resistance|wt)';
  const isHeading=s=>/^(?:(?:today.s |my )?(?:workout(?: plan| list)?|training(?: plan)?|gym session)|(?:upper|lower|full)[ -]body(?: workout)?|(?:back|legs|biceps|forearms|core|chest|shoulders|triceps|abs|glutes|quads|hamstrings|traps|obliques)(?:\s*(?:&|and|\/|,|\+)\s*(?:back|legs|biceps|forearms|core|chest|shoulders|triceps|abs|glutes|quads|hamstrings|traps|obliques))*|warm[ -]?up|cool[ -]?down|exercise(?:s| name)?|movement(?:s)?)(?:\s*[:!])?$/i.test(s);
  const isNoise=s=>isHeading(s)||/^(?:\d{1,2}:\d{2}(?:\s*(?:AM|PM))?(?:\s.*)?|\d{1,3}%|(?:rest|tempo|rpe|rir|duration|time|notes?|tip|goal|focus|date|total|calories|intensity|day)\b(?:\s*[:—–-].*|\s+\d.*|\s*$)|(?:keep|remember|focus on|take a|great job|you got|stay hydrated|well done|repeat workout)\b.*)$/i.test(s);
- const normalize=s=>s.replace(/[×✕✖]/g,'x').replace(/[−–—]/g,'-').replace(/[‘’]/g,"'").replace(/\u00a0/g,' ').trim();
+ const normalize=s=>s.replace(/\brepetitions?\b/gi,'reps').replace(/[×✕✖]/g,'x').replace(/[−–—]/g,'-').replace(/[‘’]/g,"'").replace(/\u00a0/g,' ').trim();
  const cleanName=s=>s.trim().replace(/[\s:|,;@-]+$/,'').replace(/^[\s:|,;@-]+/,'').trim();
  const validName=s=>s.length>=2&&s.length<=100&&/[a-z]/i.test(s)&&!/^\d+(?:\.\d+)?\s*(?:x|lb|kg|reps?|sets?)\b/i.test(s)&&!isNoise(s)&&!/^(?:set(?:s)?|reps?|weight|load|resistance|wt|BW|bodyweight)\b/i.test(s)&&!/(?:\b(?:sets?|reps?|lbs?|kgs?)\b|[:|,;@])/i.test(s);
  const validCount=(n,max)=>Number.isInteger(+n)&&+n>=1&&+n<=max;
  const loadValue=s=>{if(!s)return '';s=s.trim();if(/^bw$|^body\s*weight$/i.test(s))return 'Bodyweight';const m=s.match(new RegExp('^('+number+')\\s*('+unit+')?$','i'));if(!m)return null;const v=+m[1];if(!Number.isFinite(v)||v>5000)return null;const lbs=/^k/i.test(m[2]||'')?Math.round(v*2.20462262*10)/10:v;return lbs+' LB';};
  const make=(count,reps,load='')=>{if(!validCount(count,100)||!validCount(reps,500))return null;const w=loadValue(load);if(w===null)return null;return Array.from({length:+count},()=>({reps:+reps,load:w,done:false}));};
  const parseBody=raw=>{
+  if(/(?:^|[,;x]\s*)-\d/i.test(normalize(raw)))return null;
   let b=normalize(raw).replace(/^[\s:|,;-]+|[\s:|,;-]+$/g,'').replace(/\s*(?:\(|[|;,])?\s*\b(?:rest|tempo|rpe|rir|notes?|duration|time)\s*[:=]?\s+.*$/i,'').trim();
   if(!b)return null;
+  // Explicit measures are never passed to the permissive reps parser.
+  const metricPattern='(?:seconds?|secs?|s|minutes?|mins?|km|kilometers?|mi|miles?|m|meters?|metres?|ft|feet|foot|yd|yards?|(?:reps?|repetitions?)?\\s*(?:per\\s+(?:side|leg|arm)|each\\s+(?:side|leg|arm)|/\\s*(?:side|leg|arm)))';
+  const metricMatch=new RegExp('^('+number+')\\s*('+metricPattern+')$','i');
+  const parseMetric=t=>{
+   const m=t.trim().match(metricMatch);if(!m)return null;
+   const u=m[2].toLowerCase().trim();let measure;
+   if(/^(?:s|sec|secs|second|seconds)$/.test(u))measure='sec';
+   else if(/^(?:min|mins|minute|minutes)$/.test(u))measure='min';
+   else if(/^(?:km|kilometers?)$/.test(u))measure='km';
+   else if(/^(?:m|meters?|metres?)$/.test(u))measure='m';
+   else if(/^(?:mi|miles?)$/.test(u))measure='mi';
+   else if(/^(?:ft|feet|foot)$/.test(u))measure='ft';
+   else if(/^(?:yd|yards?)$/.test(u))measure='yd';
+   else measure='reps/side';
+   const set={measure,quantity:+m[1],load:'',done:false};
+   return validSetMetric(set)?set:null;
+  };
+  const explicitlyMeasured=new RegExp('\\d\\s*'+metricPattern+'(?=$|[\\s,;])','i').test(b);
+  if(explicitlyMeasured){
+   const pieces=b.split(/\s*[,;]\s*/);const result=[];
+   for(const piece of pieces){
+    const standalone=parseMetric(piece);
+    if(standalone){result.push(standalone);continue;}
+    const weighted=piece.match(new RegExp('^('+number+'\\s*'+unit+'|BW|body\\s*weight)\\s*x\\s*(.+)$','i'));
+    const repeated=piece.match(/^(\d+)\s*(?:sets?\s*)?x\s*(.+)$/i);
+    if(weighted){const metric=parseMetric(weighted[2]),load=loadValue(weighted[1]);if(load===null)return null;if(metric)result.push({...metric,load});else {const reps=weighted[2].match(/^(\d+)\s*(?:reps?)?$/i);const row=reps?make(1,reps[1],weighted[1]):null;if(!row)return null;result.push(...row);}}
+    else if(repeated){const metric=parseMetric(repeated[2]);if(!metric||!validCount(repeated[1],100))return null;for(let i=0;i<+repeated[1];i++)result.push({...metric});}
+    else {const rep=piece.match(new RegExp('^('+loadPattern+')\\s*x\\s*(\\d+)\\s*reps?$','i'))||piece.match(new RegExp('^('+number+'\\s*'+unit+'|BW|body\\s*weight)\\s*x\\s*(\\d+)$','i'));const plain=piece.match(/^(\d+)\s*reps?$/i);const row=rep?make(1,rep[2],rep[1]):plain?make(1,plain[1]):null;if(!row)return null;result.push(...row);}
+    if(result.length>100)return null;
+   }
+   return result.length&&result.length<=100?result:null;
+  }
   // Existing explicit per-set formats; require units or multiple pairs to distinguish them from sets x reps.
   const chunks=b.split(/\s*[,;]\s*/);
   const pair=chunks.map(c=>c.match(new RegExp('^('+loadPattern+')\\s*x\\s*(\\d+)\\s*(?:reps?)?$','i')));
@@ -2225,6 +2275,7 @@ function parseWorkoutText(value){
  for(const raw of String(value||'').split(/\r?\n/)){
   let line=normalize(raw).replace(/^(?:[•●▪◦*]+|-\s+|\d+[.)]\s+)\s*/,'').trim();
   if(!line)continue;
+  if(/(?:[:;,x]\s*|\s)-\d/.test(line)){flush();invalid.push(raw);continue;}
   let cells=splitCells(line);
   if(cells.length<3)cells=line.replace(/\b(?:exercise name\b|weight\s*\(\s*(?:lb|lbs|kg)\s*\))/gi,m=>m.replace(/\s+/g,'_')).split(/\s+/).map(x=>x.replace(/_/g,' '));
   const keys=cells.map(headerKey);
@@ -2262,7 +2313,7 @@ function parseWorkoutText(value){
  }
  flush();return {items,invalid};
 }
-$('previewImport').onclick=()=>{const {items,invalid}=parseWorkoutText($('importPlan').value);importedPlan=items;importWarnings=invalid;const root=$('importPreview');root.replaceChildren();for(const ex of items){const label=document.createElement('p');label.textContent=ex.name+' · '+ex.setDetails.length+' sets: '+ex.setDetails.map(x=>(x.load?x.load+' × ':'')+x.reps).join(', ');root.append(label);}if(invalid.length){const warning=document.createElement('p');warning.textContent='These entries could not be interpreted safely. Edit the workout text to correct them before importing, or confirm to skip: '+invalid.join('; ');root.append(warning);} $('applyImport').hidden=!items.length;};
+$('previewImport').onclick=()=>{const {items,invalid}=parseWorkoutText($('importPlan').value);importedPlan=items;importWarnings=invalid;const root=$('importPreview');root.replaceChildren();for(const ex of items){const label=document.createElement('p');label.textContent=ex.name+' · '+ex.setDetails.length+' sets: '+ex.setDetails.map(x=>setSummary(x)).join(', ');root.append(label);}if(invalid.length){const warning=document.createElement('p');warning.textContent='These entries could not be interpreted safely. Edit the workout text to correct them before importing, or confirm to skip: '+invalid.join('; ');root.append(warning);} $('applyImport').hidden=!items.length;};
 $('importPlan').oninput=()=>{$('applyImport').hidden=true;importedPlan=[];importWarnings=[];$('importPreview').replaceChildren();$('textFileStatus').textContent='';};
 $('applyImport').onclick=()=>{if(!importedPlan.length)return;if(importWarnings.length&&!confirm('Import recognized exercises only? '+importWarnings.length+' unrecognized lines will be skipped.'))return;const items=JSON.parse(JSON.stringify(importedPlan));if(prebuildMode){const date=$('plannedDate').value;if(!date||date<localISO()){alert('Choose a valid date.');return;}scheduledOriginal=null;scheduledEdit={date,name:$('plannedName').value.trim()||'Imported workout',exercises:items,description:'Imported workout',goal:{text:$('goal').value,type:$('goalType').value}};openScheduleEditor();}else{if(getDraft().length&&!confirm('Add imported exercises to your existing workout? Existing sets will be preserved.'))return;if(!save('draft_'+today(),[...getDraft(),...items]))return;show('workout');}importedPlan=[];$('applyImport').hidden=true;$('importPlan').value='';$('importPreview').replaceChildren();};
 let scanLibrary,scanBusy=false;
@@ -2292,7 +2343,7 @@ $('victoryBuild').onclick=async()=>{const rev=++victoryRevision;const workout=vi
  let y=375;
  if(files.length){const cols=files.length===1?1:files.length===2?2:3,rs=Math.ceil(files.length/cols),w=980/cols,h=rs===1?470:235;for(let i=0;i<files.length;i++){const url=URL.createObjectURL(files[i]);try{const img=new Image();img.src=url;await img.decode();const x=50+(i%cols)*w,yy=y+Math.floor(i/cols)*h;ctx.fillStyle='#111';ctx.fillRect(x+4,yy+4,w-8,h-8);const scale=Math.min((w-16)/img.width,(h-16)/img.height);ctx.drawImage(img,x+(w-img.width*scale)/2,yy+(h-img.height*scale)/2,img.width*scale,img.height*scale);}finally{URL.revokeObjectURL(url);}}y+=470;}
  ctx.textAlign='left';ctx.fillStyle=accent;ctx.font='bold 27px sans-serif';ctx.fillText('TRAINING HIGHLIGHTS',50,y+35);y+=65;
- const limit=files.length?12:24;const visible=entries.slice(0,limit);const half=Math.ceil(visible.length/2);visible.forEach((e,i)=>{const col=i>=half?1:0,idx=i%half,x=50+col*500,yy=y+idx*47;ctx.fillStyle='#fff';ctx.font='bold 22px sans-serif';ctx.fillText(e.name,x,yy,470);ctx.fillStyle='#c7c7c7';ctx.font='18px sans-serif';ctx.fillText(e.sets.map(t=>[displayLoad(t.load),t.reps+' reps'].filter(Boolean).join(' × ')).join(' · '),x,yy+22,470);});
+ const limit=files.length?12:24;const visible=entries.slice(0,limit);const half=Math.ceil(visible.length/2);visible.forEach((e,i)=>{const col=i>=half?1:0,idx=i%half,x=50+col*500,yy=y+idx*47;ctx.fillStyle='#fff';ctx.font='bold 22px sans-serif';ctx.fillText(e.name,x,yy,470);ctx.fillStyle='#c7c7c7';ctx.font='18px sans-serif';ctx.fillText(e.sets.map(t=>setSummary(t)).join(' · '),x,yy+22,470);});
  if(entries.length>limit){ctx.fillStyle='#ddd';ctx.font='20px sans-serif';ctx.fillText('+'+(entries.length-limit)+' more exercises in workout history',50,1210);}
  ctx.textAlign='center';ctx.fillStyle=accent;ctx.font='bold 32px sans-serif';ctx.fillText($('victoryMessage').value||'Another victory in the books.',540,1260,980);ctx.fillStyle='#fff';ctx.font='22px sans-serif';ctx.fillText('YOUR BODY. YOUR JOURNEY. YOUR LEGACY.',540,1305,980);
  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('Could not render poster.');if(rev!==victoryRevision)return;victoryBlob=blob;if(victoryURL)URL.revokeObjectURL(victoryURL);victoryURL=URL.createObjectURL(blob);$('victoryPreview').src=victoryURL;$('victoryPreview').hidden=false;$('victorySave').hidden=false;$('victoryExport').hidden=false;$('victoryStatus').textContent='Your poster is ready.';
@@ -2320,7 +2371,7 @@ function renderStrengthReview(container){
  const parseLoad=v=>{const m=String(v??'').trim().match(/^(\d+(?:\.\d+)?)\s*(lbs?|kg)?$/i);return m?{value:Number(m[1]),unit:m[2]?.toLowerCase()==='kg'?'kg':'lbs'}:null;};
  for(const group of groups.values()){
  const sessions=group.sessions.sort((a,b)=>day(b.date)-day(a.date));const days=[...new Set(sessions.map(x=>x.date))];if(days.length<2){addRecord(panel,group.name+': insufficient repeated sessions; keep current plan.');continue;}
- const recent=days.slice(0,2).map(d=>sessions.find(x=>x.date===d));const last=recent[0];const loads=last.sets.map(x=>parseLoad(x.load));const completed=recent.every(w=>w.sets.length&&w.sets.every(x=>x.done));const easy=recent.every(w=>w.sets.slice(-2).every(x=>['Easy','Moderate'].includes(x.feeling)));const hard=recent.some(w=>w.sets.some(x=>x.feeling==='Very hard'||/\b(pain|hurt|injury|dizzy)\b/i.test(x.feedback||'')));
+ const recent=days.slice(0,2).map(d=>sessions.find(x=>x.date===d));if(recent.some(w=>w.sets.some(x=>x.measure))){addRecord(panel,group.name+': measured sets recorded; rep-based progression is not applicable.');continue;}const last=recent[0];const loads=last.sets.map(x=>parseLoad(x.load));const completed=recent.every(w=>w.sets.length&&w.sets.every(x=>x.done));const easy=recent.every(w=>w.sets.slice(-2).every(x=>['Easy','Moderate'].includes(x.feeling)));const hard=recent.some(w=>w.sets.some(x=>x.feeling==='Very hard'||/\b(pain|hurt|injury|dizzy)\b/i.test(x.feedback||'')));
  const same=loads.length&&loads.every(x=>x&&x.value>0&&x.unit===loads[0].unit&&x.value===loads[0].value)&&recent[1].sets.every(x=>{const p=parseLoad(x.load);return p&&p.unit===loads[0].unit&&p.value===loads[0].value;});
  const reps=last.sets.map(x=>x.reps).join('/');
  let suggestion='Keep '+last.sets.length+' sets at '+reps+' reps; maintain current resistance and collect feedback.';
@@ -2340,7 +2391,7 @@ function renderStrengthReview(container){
  for(const w of eligible)for(const ex of w.exercises||[]){const n=exerciseSets(ex).filter(x=>x.done??ex.done).length;if(!n)continue;const entry=catalog.find(c=>c.name.toLowerCase()===ex.name.trim().toLowerCase());if(entry)muscles.set(entry.part,(muscles.get(entry.part)||0)+n);else unknown+=n;}
  addRecord(panel,'Muscle-group coverage · completed sets (primary catalog group only)\n'+bodyParts.map(m=>m+': '+(muscles.get(m)||0)).join('\n')+'\nUnclassified sets: '+unknown+'\nZero or low recorded coverage may merit review; this is not proof of undertraining.');
  const records=new Map();
- for(const w of dated)for(const ex of w.exercises||[]){const k=ex.name.trim().toLowerCase();for(const set of exerciseSets(ex)){if(!(set.done??ex.done))continue;const load=parseLoad(set.load);if(!load||load.value<=0||!Number.isFinite(Number(set.reps)))continue;const id=k+'|'+load.unit;const r=records.get(id)||{name:ex.name,unit:load.unit,weight:0,reps:0,volume:0};if(load.value>r.weight||(load.value===r.weight&&Number(set.reps)>r.reps)){r.weight=load.value;r.reps=Number(set.reps);}r.volume=Math.max(r.volume,load.value*Number(set.reps));records.set(id,r);}}
+ for(const w of dated)for(const ex of w.exercises||[]){const k=ex.name.trim().toLowerCase();for(const set of exerciseSets(ex)){if(!(set.done??ex.done)||set.measure)continue;const load=parseLoad(set.load);if(!load||load.value<=0||!Number.isFinite(Number(set.reps)))continue;const id=k+'|'+load.unit;const r=records.get(id)||{name:ex.name,unit:load.unit,weight:0,reps:0,volume:0};if(load.value>r.weight||(load.value===r.weight&&Number(set.reps)>r.reps)){r.weight=load.value;r.reps=Number(set.reps);}r.volume=Math.max(r.volume,load.value*Number(set.reps));records.set(id,r);}}
  addRecord(panel,'Personal records · all saved completed sets\n'+([...records.values()].map(r=>r.name+': '+r.weight+' '+r.unit+' × '+r.reps+' reps; best single-set volume '+r.volume+' '+r.unit+'·reps').join('\n')||'No comparable numeric weights recorded.'));
  const log=read('progressionDecisions',[]);addRecord(panel,'Progression history\n'+(log.slice(0,50).map(r=>r.date+' · '+r.exercise+' · '+r.decision+'\n'+r.suggestion+(r.note?'\n'+r.note:'')).join('\n\n')||'No decisions saved yet.'));
  container.append(panel);
@@ -2384,6 +2435,7 @@ $('homeCamera').addEventListener('change',previewHomePhotos);$('homePhotos').add
 </script>
 </body>
 </html>
+
 
 
 
